@@ -8,7 +8,7 @@ import type { StandaloneDefaults } from "@/lib/nfse/standalone";
 import type { FiscalActionState } from "@/app/painel/notas/actions";
 import { PersonFields, personFromForm } from "@/components/report-review-form";
 import { ProductionAccessCheck } from "@/components/production-access-check";
-import { parseBrlInput } from "@/lib/nfse/amount-input";
+import { formatBrlCentsInput, parseBrlInput } from "@/lib/nfse/amount-input";
 import { formatFiscalBrl } from "@/lib/nfse/status";
 import { mailbox } from "@/lib/email/routing";
 
@@ -22,6 +22,7 @@ export function StandaloneInvoiceForm({ initial, competenceDate, requestId, temp
   const production = environment === "production", environmentLabel = production ? "produção" : "homologação";
   const [result, setResult] = useState<FiscalActionState>({}), [nonce, setNonce] = useState(requestId);
   const [pending, start] = useTransition();
+  const [amountInput, setAmountInput] = useState("");
   const [country, setCountry] = useState(initial.recipient.country);
   const [middle, setMiddle] = useState(Boolean(initial.intermediary));
   const [middleCountry, setMiddleCountry] = useState(initial.intermediary?.country ?? "");
@@ -87,7 +88,14 @@ export function StandaloneInvoiceForm({ initial, competenceDate, requestId, temp
     <fieldset disabled={pending || Boolean(result.id)}>
       <legend>Dados da nota</legend>
       <div className="standalone-primary-grid"><div>
-        <div className="field standalone-amount"><label htmlFor="single-amount">Quanto você vai faturar? *</label><div className="standalone-amount-input"><span aria-hidden="true">R$</span><input ref={amountRef} id="single-amount" name="amount" inputMode="decimal" placeholder="0,00" required maxLength={30} autoComplete="off" /></div><p className="field-hint">Use vírgula para os centavos. Ex.: 1.250,50.</p></div>
+        <div className="field standalone-amount"><label htmlFor="single-amount">Quanto você vai faturar? *</label><div className="standalone-amount-input"><span aria-hidden="true">R$</span><input ref={amountRef} id="single-amount" name="amount" inputMode="numeric" placeholder="0,00" required maxLength={30} autoComplete="off" value={amountInput} aria-describedby="single-amount-hint" onChange={event => {
+          const input = event.currentTarget;
+          const formatted = formatBrlCentsInput(input.value);
+          if (formatted === null) return;
+          const deleting = (event.nativeEvent as InputEvent).inputType?.startsWith("delete");
+          setAmountInput(deleting && formatted === "0,00" ? "" : formatted);
+          requestAnimationFrame(() => { if (document.activeElement === input) input.setSelectionRange(input.value.length, input.value.length); });
+        }} /></div><p id="single-amount-hint" className="field-hint">Digite os números: 1234 vira 12,34. Os centavos e milhares são preenchidos automaticamente.</p></div>
         {field("competenceDate", "Data de competência", competenceDate, true, 10, "date")}
       </div><div className="standalone-recipient"><span className="field-title">Tomador da nota</span><strong>{preview.legalName || "Informe o tomador"}</strong><span>{preview.document}</span><p>Confira o tomador e os dados do serviço em “Alterar dados da nota”.</p></div></div>
       <p className="field-hint standalone-readiness">{production ? "Produção" : "Homologação"} · {readiness}</p>
@@ -131,7 +139,7 @@ export function StandaloneInvoiceForm({ initial, competenceDate, requestId, temp
     {result.error && !draft && <p className="form-error" role="alert">{result.error}</p>}
     {result.success && <p className="save-notice" role="status">{result.success}</p>}
     {result.id ? <div className="standalone-actions"><Link className="btn btn--primary" href={`/painel/notas/lotes/${result.id}`}>Acompanhar operação</Link><button className="btn btn--secondary" type="button" onClick={() => {
-      setNonce(crypto.randomUUID()); setResult({ templateVersion: result.templateVersion }); if (amountRef.current) amountRef.current.value = "";
+      setNonce(crypto.randomUUID()); setResult({ templateVersion: result.templateVersion }); setAmountInput("");
       const reference = formRef.current?.elements.namedItem("reference"); if (reference instanceof HTMLInputElement) reference.value = "";
       requestAnimationFrame(() => amountRef.current?.focus());
     }}>Preparar outra nota</button></div> : <button className="btn btn--primary" type="submit" disabled={pending || production && !productionReady}>Revisar nota</button>}

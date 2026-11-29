@@ -200,7 +200,7 @@
 .rex-workspace .standalone-primary-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
 .rex-workspace .standalone-primary-grid > div { min-width: 0; }
 .rex-workspace .standalone-amount-input { border-color: var(--line); border-radius: 12px; }
-.rex-workspace .standalone-amount-input > input { padding: 12px; font-size: 30px; font-variant-numeric: tabular-nums; }
+.rex-workspace .standalone-amount-input > input { padding: 12px; font-size: 30px; font-variant-numeric: tabular-nums; text-align: right; }
 .rex-workspace .standalone-amount-input > span { font-size: 20px; padding-left: 12px; }
 .rex-workspace .standalone-amount + .field { margin-top: 16px; }
 .rex-workspace .standalone-recipient { margin: 0; gap: 6px; padding: 0; }

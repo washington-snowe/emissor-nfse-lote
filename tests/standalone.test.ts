@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseBrlInput } from "../src/lib/nfse/amount-input.ts";
+import { formatBrlCentsInput, parseBrlInput } from "../src/lib/nfse/amount-input.ts";
 import { prepareStandalone, todayInBrazil } from "../src/lib/nfse/standalone.ts";
 import { fiscalProfile, recipient } from "./helpers/fiscal-fixture.ts";
+test("máscara monetária preenche centavos à direita e não trunca valores excedentes", () => {
+  for (const [input, expected] of [["", ""], ["1", "0,01"], ["12", "0,12"], ["123", "1,23"], ["1234", "12,34"], ["125050", "1.250,50"], ["R$ 1.250,50", "1.250,50"], ["00001", "0,01"], ["99999999999999999", "999.999.999.999.999,99"]]) assert.equal(formatBrlCentsInput(input), expected);
+  for (const input of ["100000000000000000", "-123", "1e3", "USD 12"]) assert.equal(formatBrlCentsInput(input), null);
+  assert.equal(parseBrlInput(formatBrlCentsInput("125050")), "1250.50");
+});
 test("nota individual lê valores brasileiros sem float, ambiguidade ou arredondamento", () => {
   for (const [input, expected] of [["862,36", "862.36"], ["R$ 1.250,5", "1250.50"], ["1.000", "1000.00"], ["999.999.999.999.999,99", "999999999999999.99"]]) assert.equal(parseBrlInput(input), expected);
   for (const invalid of [0, "0", "0,00", "-1,00", "1,001", "1.23", "01,00", "1e2", "1,000.00", "1.000.000.000.000.000,00"]) assert.equal(parseBrlInput(invalid), null);
