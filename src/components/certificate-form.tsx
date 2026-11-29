@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 
 import { useActionState, useState } from "react";
 import { uploadCertificate } from "@/app/painel/certificados/actions";
@@ -35,7 +36,7 @@ export function CertificateForm({ companies }: { companies: { id: string; legal_
         <input id="certificate-password" name="password" type="password" maxLength={128} autoComplete="off" disabled={pending} />
       </div>
     </div>
-    <button className="btn btn--primary" type="submit" disabled={pending}>{pending ? "Conferindo e protegendo…" : "Proteger certificado"}</button>
+    <button className="btn btn--primary" type="submit" disabled={pending} aria-busy={pending}><ActionLabel pending={pending} idle={"Proteger certificado"} busy={"Conferindo e protegendo…"} /></button>
     <p className="field-hint">Após salvar, o Rex verifica o acesso à SEFIN. O certificado novo será usado nas próximas operações.</p>
     <p className={state.error ? "field-error" : "form-success"} role="status">{state.error ?? state.success}</p>
     {state.notice && <p className="field-hint" role="status">{state.notice}</p>}

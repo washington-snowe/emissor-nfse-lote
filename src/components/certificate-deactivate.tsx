@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 import { useState, useTransition } from "react";
 import { deactivateCertificate } from "@/app/painel/certificados/actions";
 export function CertificateDeactivate({ id }: { id: string }) {
@@ -7,5 +8,5 @@ export function CertificateDeactivate({ id }: { id: string }) {
   return <div><button className="btn btn--secondary" disabled={pending} onClick={() => start(async () => {
     try { const result = await deactivateCertificate(id); setMessage(result.error ?? result.success ?? ""); }
     catch { setMessage("Não foi possível desativar o certificado."); }
-  })}>{pending ? "Desativando…" : "Desativar nesta conta"}</button><p className="field-hint" role="status">{message}</p></div>;
+  })} aria-busy={pending}><ActionLabel pending={pending} idle={"Desativar nesta conta"} busy={"Desativando…"} /></button><p className="field-hint" role="status">{message}</p></div>;
 }

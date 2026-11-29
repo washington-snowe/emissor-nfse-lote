@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 
 import { startTransition, useActionState, useState } from "react";
 import type { FiscalProfile } from "@/lib/nfse/dps";
@@ -90,7 +91,7 @@ export function FiscalProfileForm({ initial, version = 0, municipality, regime, 
     </>}
     {state.error && <p className="form-error" role="alert">{state.error}</p>}
     {state.success && <p className="save-notice" role="status">{state.success}</p>}
-    <button className="btn btn--primary" type="submit" disabled={pending}>{pending ? "Conferindo e salvando…" : "Salvar configuração fiscal"}</button>
+    <button className="btn btn--primary" type="submit" disabled={pending} aria-busy={pending}><ActionLabel pending={pending} idle={"Salvar configuração fiscal"} busy={"Conferindo e salvando…"} /></button>
     <p className="field-hint">Salvar verifica o formato e registra a versão. Não transmite DPS nem comprova autorização fiscal.</p>
   </form>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -164,7 +165,7 @@ export function StandaloneInvoiceForm({ initial, competenceDate, requestId, temp
             start(async () => { try { const next = await action(draft.request); setResult(next); if (next.id) setDraft(undefined); }
               catch { setResult({ error: "Não foi possível confirmar o resultado. Repita esta mesma solicitação para consultar a operação existente." }); }
               finally { inFlight.current = false; } });
-          }}>{pending ? "Confirmando…" : `Confirmar e emitir em ${environmentLabel}`}</button></div>
+          }} aria-busy={pending}><ActionLabel pending={pending} idle={`Confirmar e emitir em ${environmentLabel}`} busy={"Confirmando…"} /></button></div>
       </div>
     </dialog>
   </form>;

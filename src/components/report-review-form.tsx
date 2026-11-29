@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 
 import { startTransition, useActionState, useState,type Ref } from "react";
 import type { FiscalPerson } from "@/lib/nfse/dps";
@@ -105,7 +106,7 @@ export function ReportReviewForm({ candidates, version = 0, initial, defaults,pr
     </fieldset>
     {state.error && <div className="form-error" role="alert"><p>{state.error}</p>{state.issues?.length ? <ul>{state.issues.slice(0, 30).map((issue, index) => <li key={index}>{issue.row ? `Linha ${issue.row}: ` : ""}{issue.code === "invalid_fiscal_row" ? "confira documento, endereço e campos fiscais/comércio exterior." : issue.code === "duplicate_source" ? "loja e mês repetidos; revise o relatório de origem." : issue.code === "unsupported_amount" ? "valor ou moeda incompatível; não há descarte ou arredondamento automático." : "confira os campos obrigatórios e a identificação de origem."}</li>)}</ul> : null}</div>}
     {state.success && <p className="save-notice" role="status">{state.success}</p>}
-    <button className="btn btn--primary" type="submit" disabled={pending || !choice}>{pending ? "Conferindo a revisão…" : previewOnly?"Atualizar prévia":"Preparar prévia das notas"}</button>
+    <button className="btn btn--primary" type="submit" disabled={pending || !choice} aria-busy={pending}><ActionLabel pending={pending} idle={previewOnly?"Atualizar prévia":"Preparar prévia das notas"} busy={"Conferindo a revisão…"} /></button>
     <p className="field-hint">{previewOnly?"Atualizar a prévia não confirma a revisão nem envia notas.":"Preparar salva a revisão e valida o formato. A prévia será exclusivamente de homologação; nenhuma nota será transmitida."}</p>
   </form>;
 }

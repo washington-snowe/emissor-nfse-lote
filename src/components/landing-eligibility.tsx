@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
@@ -97,8 +98,8 @@ export function LandingEligibility({ supportHref }: { supportHref?: string }) {
               readOnly={pending} aria-invalid={result?.status === "invalid" || undefined}
               aria-describedby={result?.status === "invalid" ? "eligibility-feedback" : undefined}
               onChange={changeCnpj} />
-            <button type="submit" className="btn btn--primary" aria-disabled={pending}>
-              {pending ? "Consultando…" : "Consultar CNPJ"}
+            <button type="submit" className="btn btn--primary" aria-disabled={pending} aria-busy={pending}>
+              <ActionLabel pending={pending} idle={"Consultar CNPJ"} busy={"Consultando…"} />
             </button>
           </div>
         </form>

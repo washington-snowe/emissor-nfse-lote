@@ -9,7 +9,7 @@ import type { PlanSelection } from "@/lib/billing/plan-selection";
 import { rememberedEmailCookie, validateEmail } from "@/lib/auth-validation";
 
 const copy = {
-  login: { title: "Entrar no Rex", description: "Acesse seu painel de emissão." },
+  login: { title: "Entre no RexNotas", description: "Suas notas, relatórios e emissões em um só lugar." },
   signup: { title: "Criar conta", description: "Use seu e-mail e telefone para criar sua conta." },
   recover: { title: "Recuperar senha", description: "Informe o e-mail que você usa para entrar no Rex." },
   reset: { title: "Redefinir senha", description: "Escolha uma nova senha para sua conta." },
@@ -41,9 +41,9 @@ export async function AuthPage({ mode, ready, status, referral, selection }: {
           <strong>Acesso em preparação</strong><p>O serviço de acesso está indisponível. Tente mais tarde.</p>
         </div>}
       </section>
-      <aside className="entry-art">
+      <aside className="entry-art" aria-label="Sobre o RexNotas">
         <Image src="/brand/rex-mascote.png" width={360} height={360} sizes="310px" alt="" />
-        <p>Do relatório às suas NFS-e, com revisão antes de emitir.</p>
+        <div><h2>Menos tarefas.<br />Mais tempo para você.</h2><p>Do relatório às suas <span className="nowrap">NFS-e</span>, com revisão antes de emitir.</p></div>
       </aside>
     </main>
   </div>;

@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 
 import { useActionState, useState } from "react";
 import { ArrowRight, CircleCheck, KeyRound, Mail } from "lucide-react";
@@ -50,9 +51,8 @@ function CreditRequest({ accounts, focusAccount, onBack }: {
       </>}
       {state.stage !== "done" && state.error && <p role="alert" className="field-error">{state.error}</p>}
       <div className="rex-admin-form-actions">
-        <button type="submit" className="btn btn--primary" disabled={pending || (!confirming && !accounts.length)}>
-          {pending ? (confirming ? "Confirmando…" : "Enviando código…") : confirming ? "Confirmar liberação" : "Enviar código por e-mail"}
-          {confirming ? <KeyRound size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
+        <button type="submit" className="btn btn--primary" disabled={pending || (!confirming && !accounts.length)} aria-busy={pending}>
+          <ActionLabel pending={pending} idle={<>{confirming ? "Confirmar liberação" : "Enviar código por e-mail"}{confirming ? <KeyRound size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}</>} busy={confirming ? "Confirmando…" : "Enviando código…"} />
         </button>
         {confirming && <button className="text-link" type="button" disabled={pending} onClick={onBack}>Voltar</button>}
       </div>

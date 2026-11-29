@@ -26,13 +26,12 @@ export function LoginChangeForm({ kind, email }: { kind: "email" | "password" | 
 }
 export function ReferralCodeForm() {
   const [state, action, pending] = useActionState(claimReferral, {});
-  return <form className="account-form" action={action}><div className="field"><label htmlFor="referral-code">Código de quem indicou você</label><input id="referral-code" name="code" pattern="[a-f0-9]{20}" minLength={20} maxLength={20} required /></div><Result state={state} /><button className="btn btn--secondary" disabled={pending}>Vincular indicação</button></form>;
+  return <form className="account-form" action={action}><div className="field"><label htmlFor="referral-code">Código de quem indicou você</label><input id="referral-code" name="code" pattern="[a-f0-9]{20}" minLength={20} maxLength={20} required /></div><Result state={state} /><button className="btn btn--secondary" disabled={pending} aria-busy={pending}><ActionLabel pending={pending} idle="Vincular indicação" busy="Vinculando indicação…" /></button></form>;
 }
 export function ReferralLink({ url }: { url: string }) {
   const [state, action, pending] = useActionState(async () => { try { await navigator.clipboard.writeText(url); return "Link copiado."; } catch { return "Selecione e copie o link no campo acima."; } }, "");
   return <form className="copy-link" action={action}><div className="field"><label htmlFor="referral-link">Seu link de indicação</label><input id="referral-link" value={url} readOnly onFocus={event => event.currentTarget.select()} /></div>
     <button className="btn btn--secondary" disabled={pending} aria-busy={pending}>
-      <span className="motion-icon-swap" data-swapped={state === "Link copiado."} aria-hidden="true"><Copy size={16} /><Check size={16} /></span>
-      Copiar link
+      <ActionLabel pending={pending} idle={<><span className="motion-icon-swap" data-swapped={state === "Link copiado."} aria-hidden="true"><Copy size={16} /><Check size={16} /></span>Copiar link</>} busy="Copiando link…" />
     </button><p key={state} className="motion-feedback" role="status">{state}</p></form>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState,useTransition} from "react";
 import {useRouter} from "next/navigation";
@@ -30,7 +31,7 @@ export function QuickReportReview({initial,companyName,fileName}: {initial:Quick
     }
     document.body.style.overflow="hidden";title.current?.focus();
   },[]);
-  useEffect(()=>{openReview();return()=>{if(bodyOverflow.current!==null){document.body.style.overflow=bodyOverflow.current;bodyOverflow.current=null;}};},[openReview]);
+  useEffect(()=>{const element=dialog.current;openReview();return()=>{element?.close();if(bodyOverflow.current!==null){document.body.style.overflow=bodyOverflow.current;bodyOverflow.current=null;}};},[openReview]);
   const p=data.preview;
   const environment=data.environment??'homologation',production=environment==='production',environmentLabel=production?'produção':'homologação';
   const refreshProduction=useCallback(async()=>{
@@ -81,7 +82,7 @@ export function QuickReportReview({initial,companyName,fileName}: {initial:Quick
         finally{setRefreshing(false);setReviewed(false);}
       }}/>
     </details>
-    {data.validityAdjustment&&<section ref={validitySection} tabIndex={-1} className="save-notice quick-review-validity" aria-labelledby="validity-adjustment-title"><h3 id="validity-adjustment-title">A competência está certa? Ajuste a vigência do serviço.</h3><p>O perfil começa em {data.validityAdjustment.currentFrom.split("-").reverse().join("/")}. Se estes mesmos parâmetros já valiam em {data.validityAdjustment.targetFrom.split("-").reverse().join("/")}, aplique o perfil desde essa data.</p><p className="field-hint">Este ajuste cria uma nova versão do perfil e mantém os parâmetros atuais.</p><button className="btn btn--secondary" type="button" disabled={pending||refreshing||adjusting||dirty} onClick={()=>void adjustValidity()}>{adjusting?"Ajustando a vigência…":`Os mesmos parâmetros já valiam em ${data.validityAdjustment.targetFrom.split("-").reverse().join("/")} · Ajustar vigência`}</button></section>}
+    {data.validityAdjustment&&<section ref={validitySection} tabIndex={-1} className="save-notice quick-review-validity" aria-labelledby="validity-adjustment-title"><h3 id="validity-adjustment-title">A competência está certa? Ajuste a vigência do serviço.</h3><p>O perfil começa em {data.validityAdjustment.currentFrom.split("-").reverse().join("/")}. Se estes mesmos parâmetros já valiam em {data.validityAdjustment.targetFrom.split("-").reverse().join("/")}, aplique o perfil desde essa data.</p><p className="field-hint">Este ajuste cria uma nova versão do perfil e mantém os parâmetros atuais.</p><button className="btn btn--secondary" type="button" disabled={pending||refreshing||adjusting||dirty} onClick={()=>void adjustValidity()} aria-busy={adjusting}><ActionLabel pending={adjusting} idle={`Os mesmos parâmetros já valiam em ${data.validityAdjustment.targetFrom.split("-").reverse().join("/")} · Ajustar vigência`} busy={"Ajustando a vigência…"} /></button></section>}
     {validityNotice&&<p className="save-notice" role="status">{validityNotice}</p>}
     {!data.transmissionEnabled&&<p className="field-hint">A transmissão em {environmentLabel} está desativada no servidor. Você pode marcar a revisão e preparar o lote; o envio ficará aguardando a liberação.</p>}
     {data.issues?.length?<div className="save-notice"><p>Confira estes dados em Alterar dados:</p><ul>{data.issues.slice(0,15).map((issue,i)=><li key={i}>{issue.row?`Linha ${issue.row}: `:""}{issue.code==="unsupported_amount"?"valor ou moeda incompatível; confira o original.":issue.code==="duplicate_source"?"origem repetida no relatório.":"confira os dados em Alterar dados."}</li>)}</ul></div>:null}
@@ -92,7 +93,7 @@ export function QuickReportReview({initial,companyName,fileName}: {initial:Quick
       start(async()=>{setError("");try{const result=await confirmAndQueueQuickReview(data.importId,form);if(result.id)router.push(`/painel/notas/lotes/${result.id}`);else setError(result.error??"Não foi possível confirmar o lote.");}catch{setError("Não foi possível confirmar o resultado. Repita esta mesma solicitação; o lote não será duplicado.");}});
     }}><div id="quick-review-hint" className="quick-review-feedback" aria-live="polite">{refreshing||adjusting?<p className="field-hint" role="status">Conferindo a prévia. Aguarde para marcar a revisão do resumo atualizado…</p>:blocker||refreshError?<><p className={refreshError?"form-error":"field-hint"} role={refreshError?"alert":"status"}>{refreshError||<><strong>Antes de emitir:</strong> {blocker}</>}</p><button className="text-link quick-review-remedy" type="button" disabled={pending} onClick={resolvePending}>{remedyLabel}</button></>:!reviewed?<p className="field-hint">Marque que revisou o resumo para preparar este lote.</p>:null}</div>
       <label className="fiscal-checkbox"><input name="reviewed" type="checkbox" required aria-describedby="quick-review-hint" checked={reviewed} disabled={pending||refreshing||adjusting} onChange={e=>setReviewed(e.target.checked)}/> Revisei os valores, o tomador, a competência e o agrupamento e autorizo a emissão em {environmentLabel}{data.emailDelivery?.enabled?(production?" e o envio do XML e DANFS-e aos e-mails exibidos":" e a entrega dos documentos no e-mail de teste configurado"):""}.</label>
-      <button className="btn btn--primary" type="submit" aria-describedby="quick-review-hint" disabled={pending||refreshing||adjusting||!reviewed||!data.digest||dirty}>{pending?"Confirmando e preparando o lote…":`Confirmar e emitir em ${environmentLabel}`}</button>
+      <button className="btn btn--primary" type="submit" aria-describedby="quick-review-hint" disabled={pending||refreshing||adjusting||!reviewed||!data.digest||dirty} aria-busy={pending}><ActionLabel pending={pending} idle={`Confirmar e emitir em ${environmentLabel}`} busy={"Confirmando e preparando o lote…"} /></button>
       {error&&<p className="form-error" role="alert">{error}</p>}
     </form>
     </dialog>

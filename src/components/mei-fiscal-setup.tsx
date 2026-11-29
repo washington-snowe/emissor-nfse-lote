@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
@@ -29,7 +30,7 @@ export function MeiFiscalSetup({ companyId, municipality, today, initial, action
           <legend className="sr-only">Confirmação da configuração MEI</legend>
           <label className="fiscal-checkbox"><input name="confirmActivity" type="checkbox" required checked={confirmed} onChange={event => setConfirmed(event.target.checked)} />Minha atividade é promoção de vendas como afiliado e o serviço é prestado no município da minha empresa, no Brasil.</label>
           <details className="mei-setup-details"><summary>Vou emitir comissões de um período anterior</summary><div className="field"><label htmlFor="mei-valid-from">Usar esta configuração a partir de</label><input id="mei-valid-from" name="validFrom" type="date" defaultValue={today} max={today} /><p className="field-hint">A data inicial deve cobrir a competência das notas que você pretende preparar. O enquadramento MEI em cada competência será verificado pela SEFIN.</p></div></details>
-          <button className="btn btn--primary" disabled={pending || !confirmed} type="submit">{pending ? "Salvando configuração…" : "Usar configuração MEI"}</button>
+          <button className="btn btn--primary" disabled={pending || !confirmed} type="submit" aria-busy={pending}><ActionLabel pending={pending} idle={"Usar configuração MEI"} busy={"Salvando configuração…"} /></button>
         </fieldset>
       </form>}
     </>}

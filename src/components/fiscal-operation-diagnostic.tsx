@@ -1,4 +1,5 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 import {useState,useTransition} from 'react';
 import {getFiscalOperationDiagnostic} from '@/app/painel/notas/diagnostic-actions';
 import {getFiscalReceiptDiagnostic} from '@/app/painel/notas/receipt-diagnostic-actions';
@@ -16,7 +17,7 @@ export function FiscalOperationDiagnostic({id}:{id:string}){
    setReceiptAvailable(result.receiptAvailable===true);
    await copy(result.details,'Diagnóstico da emissão copiado.');
   }catch{setMessage('Não foi possível ler o diagnóstico nesta tentativa.');}
- })}>{pending?'Aguarde…':'Copiar diagnóstico da emissão'}</button>
+ })} aria-busy={pending}><ActionLabel pending={pending} idle={'Copiar diagnóstico da emissão'} busy={'Aguarde…'} /></button>
  {receiptAvailable&&<div><p className="field-hint">Próximo passo: clique em “Conferir documento na SEFIN” para gerar o relatório nfse-receipt-v1. Serão feitas somente consultas pelo A1, sem reenviar ou alterar esta operação.</p><button type="button" className="btn btn--secondary" disabled={pending} onClick={()=>start(async()=>{
   setMessage('');
   try{

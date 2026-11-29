@@ -141,7 +141,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .rex-workspace .dashboard-content > :is(.page-header, .overview-totals, .overview-recent, .fiscal-operation-list) { transition: none; }
   .rex-workspace :is(.overview-recent li, .invoice-list-row, .workspace-nav-children > a) { animation: none; }
-  .rex-workspace .btn { transition: background-color 140ms var(--rex-settle), border-color 140ms var(--rex-settle), color 140ms var(--rex-settle), scale 120ms var(--rex-settle); }
+  .rex-workspace .btn { transition: background-color 140ms var(--rex-settle), border-color 140ms var(--rex-settle), color 140ms var(--rex-settle), scale 180ms var(--rex-settle), clip-path 240ms cubic-bezier(.2,.7,.2,1); }
   .rex-workspace .btn:active:not(:disabled) { scale: .97; }
   .rex-workspace a.company-card { transition: background-color 140ms var(--rex-settle), border-color 140ms var(--rex-settle); }
 }

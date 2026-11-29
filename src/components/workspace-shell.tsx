@@ -65,7 +65,8 @@ function toggleSidebar() {
   sidebarListeners.forEach(listener => listener());
 }
 
-export function WorkspaceShell({ email, name, active = "overview", companies = [], companyId, canAdmin = false, support, children }: {
+export function WorkspaceShell({ email, name, active = "overview", companies = [], companyId, canAdmin = false, support, children, onNavigate }: {
+  onNavigate?: (event: { preventDefault: () => void }, href: string) => void;
   canAdmin?: boolean; email?: string; name?: string; active?: WorkspaceArea; companies?: NavigationCompany[]; companyId?: string;
   support?: { href: string; label: string }; children: React.ReactNode;
 }) {
@@ -79,6 +80,7 @@ export function WorkspaceShell({ email, name, active = "overview", companies = [
   const navigate = (area: WorkspaceArea, label: string, Icon: typeof House) => {
     const current = active === area || (active === "emailTest" && area === "invoices");
     return <Link key={area} href={workspaceDestination(area, selected?.id)} prefetch={area === "overview" || area === "invoices" ? null : false}
+      onNavigate={event => onNavigate?.(event, workspaceDestination(area, selected?.id))}
       className={`workspace-nav-link${current ? " is-current" : ""}`} aria-current={current ? "page" : undefined}>
       <Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
     </Link>;
@@ -102,7 +104,7 @@ export function WorkspaceShell({ email, name, active = "overview", companies = [
       <ChevronDown size={16} aria-hidden="true" />
     </summary>
     <div className="workspace-account-actions">
-      <Link prefetch={false} href="/painel/conta/perfil"><UserRound size={16} aria-hidden="true" /> Meu perfil</Link>
+      <Link prefetch={false} href="/painel/conta/perfil" onNavigate={event => onNavigate?.(event, "/painel/conta/perfil")}><UserRound size={16} aria-hidden="true" /> Meu perfil</Link>
       <form action={signOut}><button type="submit"><LogOut size={16} aria-hidden="true" /> Sair da conta</button></form>
     </div>
   </details>;
@@ -143,7 +145,7 @@ export function WorkspaceShell({ email, name, active = "overview", companies = [
               <span className="workspace-document mono">{formatCompanyDocument(selected.cnpj)}</span>
             </> : <Link prefetch={false} className="workspace-context-link" href="/painel/empresas/nova"><Plus size={16} aria-hidden="true" /> Cadastrar empresa</Link>}
           </div>
-          <Link prefetch={false} className="workspace-companies-link" href="/painel/empresas" aria-label="Gerenciar empresas" title="Gerenciar empresas"><span>Empresas</span><ArrowRight size={16} aria-hidden="true" /></Link>
+          <Link prefetch={false} className="workspace-companies-link" href="/painel/empresas" onNavigate={event => onNavigate?.(event, "/painel/empresas")} aria-label="Gerenciar empresas" title="Gerenciar empresas"><span>Empresas</span><ArrowRight size={16} aria-hidden="true" /></Link>
           <div className="workspace-bar-account">{account}</div>
         </div>
         {error && <p className="field-error workspace-switch-error" role="alert">{error}</p>}

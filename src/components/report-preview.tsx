@@ -1,6 +1,8 @@
 "use client";
+import { ActionLabel } from "@/components/action-label";
 
 import Link from "next/link";
+import { useWorkspaceNavigationPending } from "@/components/workspace-navigation-pending";
 import { FileControl } from "@/components/file-control";
 import { formatCompanyDocument } from "@/lib/workspace-navigation";
 import { ReportResults } from "@/components/report-results";
@@ -31,6 +33,7 @@ export function ReportPreview({ companies, saveAction, initialCompanyId,automati
   automaticUpload?:boolean;
   saveAction?: (form: FormData) => Promise<{ id?: string; duplicate?: boolean; error?: string }>;
 }) {
+  const navigationPending = useWorkspaceNavigationPending();
   const [companyId, setCompanyId] = useState(companies.some(company => company.id === initialCompanyId) ? initialCompanyId! : companies.length === 1 ? companies[0].id : "");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -43,6 +46,8 @@ export function ReportPreview({ companies, saveAction, initialCompanyId,automati
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const selectedCompany = companies.find((company) => company.id === companyId);
   const automatic=automaticUpload&&Boolean(saveAction),router=useRouter();
+
+  useEffect(() => () => { generation.current++; }, []);
 
   useEffect(() => {
     // Move focus only after React has mounted the result, without an animation.
@@ -67,7 +72,7 @@ export function ReportPreview({ companies, saveAction, initialCompanyId,automati
       form.set("file", source);
       const result = await saveAction(form);
       if (generation.current !== current) return;
-      if (result.id) {setSaved({ id: result.id, duplicate: result.duplicate === true });if(automatic)router.replace(`/painel/importacoes?empresa=${company.id}&relatorio=${result.id}`);}
+      if (result.id) {setSaved({ id: result.id, duplicate: result.duplicate === true });if(automatic&&!navigationPending?.current)router.replace(`/painel/importacoes?empresa=${company.id}&relatorio=${result.id}`);}
       else setError(result.error ?? "Não foi possível salvar o relatório.");
     } catch { if (generation.current === current) setError("Não foi possível confirmar o salvamento. Você pode tentar novamente."); }
     finally { setSaving(false); }
@@ -144,12 +149,12 @@ export function ReportPreview({ companies, saveAction, initialCompanyId,automati
           </div>
         </div>
         <div className="report-actions">
-          {!automatic&&<button className="btn btn--primary" type="submit" disabled={pending || saving || !selectedCompany || !file}>
-            <FileSpreadsheet size={18} aria-hidden="true" /> {pending ? "Conferindo relatório…" : "Conferir relatório"}
+          {!automatic&&<button className="btn btn--primary" type="submit" disabled={pending || saving || !selectedCompany || !file} aria-busy={pending}>
+            <ActionLabel pending={pending} idle={<><FileSpreadsheet size={18} aria-hidden="true" />Conferir relatório</>} busy={"Conferindo relatório…"} />
           </button>}
           {automatic&&(pending||saving)&&<p role="status">{pending?"Conferindo relatório…":"Salvando e preparando a revisão…"}</p>}
           {file && <button className="btn btn--secondary" type="button" disabled={saving} onClick={() => { reset(); setFile(null); if (fileInput.current) fileInput.current.value = ""; }}>Limpar arquivo</button>}
-          {preview && saveAction && !saved&&!automatic && <button className="btn btn--secondary" type="button" disabled={saving} onClick={()=>persist()}>{saving ? "Salvando importação…" : "Salvar importação"}</button>}
+          {preview && saveAction && !saved&&!automatic && <button className="btn btn--secondary" type="button" disabled={saving} onClick={()=>persist()} aria-busy={saving}><ActionLabel pending={saving} idle={"Salvar importação"} busy={"Salvando importação…"} /></button>}
           {automatic&&preview&&!saving&&error&&<button className="btn btn--secondary" type="button" onClick={()=>persist()}>Tentar salvar novamente</button>}
         </div>
         <p id="report-error" className="field-error" role="alert">{error}</p>

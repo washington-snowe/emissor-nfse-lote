@@ -1,14 +1,16 @@
 "use client";
+import { useWorkspaceNavigationPending } from "@/components/workspace-navigation-pending";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ActionLabel } from "@/components/action-label";
 export function FiscalRefresh({ waiting }: { waiting: boolean }) {
+  const navigationPending = useWorkspaceNavigationPending();
   const router = useRouter(), [pending, start] = useTransition(), [round, setRound] = useState(0);
   useEffect(() => {
     if (!waiting || round >= 8) return;
-    const timer = setTimeout(() => { if (document.visibilityState === "visible") { router.refresh(); setRound(value => value + 1); } }, 8000);
+    const timer = setTimeout(() => { if (document.visibilityState === "visible" && !navigationPending?.current) { router.refresh(); setRound(value => value + 1); } }, 8000);
     return () => clearTimeout(timer);
-  }, [waiting, round, router]);
+  }, [waiting, round, router, navigationPending]);
   return <button className="btn btn--secondary" disabled={pending} aria-busy={pending} type="button" onClick={() => start(() => { setRound(0); router.refresh(); })}>
     <ActionLabel pending={pending} idle="Atualizar histórico" busy="Atualizando…" />
   </button>;

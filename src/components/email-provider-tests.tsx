@@ -1,4 +1,5 @@
 'use client';
+import { ActionLabel } from "@/components/action-label";
 import {useActionState} from 'react';
 import {requestProviderTests} from '@/app/painel/notas/email-teste/actions';
 import {EMAIL_PROVIDERS,providerNames,type EmailProvider} from '@/lib/email/config';
@@ -15,7 +16,7 @@ export function EmailProviderTests({request,destinations,configured,sender,ready
   {!ready&&<p className="save-notice">O teste está aguardando a atualização ou a disponibilidade do banco.</p>}
   {!destinations.length&&<p className="save-notice">Confirme o e-mail da sua conta ou configure o endereço de teste no servidor.</p>}
   <form action={submit}><input type="hidden" name="request" value={request}/><label className="field">Receber os testes em<select name="destination" required disabled={!enabled||pending} defaultValue={destinations[0]}>{destinations.map(email=><option value={email} key={email}>{email}</option>)}</select></label>
-   <button className="btn btn--primary" disabled={!enabled||pending}>{pending?'Preparando testes…':'Enviar um teste por provedor'}</button>
+   <button className="btn btn--primary" disabled={!enabled||pending} aria-busy={pending}><ActionLabel pending={pending} idle={'Enviar um teste por provedor'} busy={'Preparando testes…'} /></button>
    {state.error&&<p className="form-error" role="alert">{state.error}</p>}{state.success&&<p className="save-notice" role="status">{state.success}</p>}
   </form>
   {tests.length>0&&<div className="fiscal-operation-list">{tests.map(test=><article className="fiscal-operation" key={test.id}>

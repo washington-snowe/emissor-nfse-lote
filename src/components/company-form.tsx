@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ActionLabel } from "@/components/action-label";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
-  LoaderCircle,
   Search,
 } from "lucide-react";
 import {
@@ -173,18 +173,10 @@ export function CompanyForm({
               disabled={
                 !validCnpj(draft.cnpj) || lookupState === "loading" || pending
               }
+              aria-busy={lookupState === "loading"}
               onClick={() => void lookup(draft.cnpj)}
             >
-              {lookupState === "loading" ? (
-                <LoaderCircle
-                  className="spinner"
-                  size={17}
-                  aria-hidden="true"
-                />
-              ) : (
-                <Search size={17} aria-hidden="true" />
-              )}{" "}
-              Consultar
+              <ActionLabel pending={lookupState === "loading"} idle={<><Search size={17} aria-hidden="true" />Consultar</>} busy="Consultando…" />
             </button>
           </div>
           <p className="field-hint" id="cnpj-help">
@@ -322,22 +314,9 @@ export function CompanyForm({
                 className="btn btn--primary"
                 type="submit"
                 disabled={pending || lookupState === "loading"}
+                aria-busy={pending}
               >
-                {pending ? (
-                  <>
-                    <LoaderCircle
-                      className="spinner"
-                      size={17}
-                      aria-hidden="true"
-                    />{" "}
-                    Salvando…
-                  </>
-                ) : (
-                  <>
-                    {companyId ? "Salvar alterações" : "Salvar empresa"}
-                    <Check size={17} aria-hidden="true" />
-                  </>
-                )}
+                <ActionLabel pending={pending} idle={<>{companyId ? "Salvar alterações" : "Salvar empresa"}<Check size={17} aria-hidden="true" /></>} busy="Salvando…" />
               </button>
             </div>
           </div>

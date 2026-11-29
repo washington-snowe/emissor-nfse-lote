@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ActionLabel } from "@/components/action-label";
 import { useActionState, useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { requestPasswordRecovery, resetPassword, signIn, signUp } from "@/app/auth/actions";
@@ -39,7 +40,7 @@ export function AuthForm({ mode, referral, selection, initialEmail }: { mode: Au
       {mode !== "reset" && <div className="field">
         <label htmlFor="email">E-mail</label>
         <input id="email" name="email" type="email" value={email} onChange={event => setEmail(event.target.value)}
-          placeholder="email@exemplo.com" autoComplete="email" maxLength={254} required
+          placeholder="email@exemplo.com" autoComplete={mode === "login" ? "username" : "email"} maxLength={254} required
           aria-invalid={!!state.fields?.email} aria-describedby={state.fields?.email ? "email-error" : undefined} />
         {state.fields?.email && <p id="email-error" className="field-error">{state.fields.email}</p>}
       </div>}
@@ -51,14 +52,16 @@ export function AuthForm({ mode, referral, selection, initialEmail }: { mode: Au
         {state.fields?.phone && <p id="phone-error" className="field-error">{state.fields.phone}</p>}
       </div>}
       {mode !== "recover" && <div className="field">
-        <label htmlFor="password">{mode === "reset" ? "Nova senha" : "Senha"}</label>
+        <div className="auth-password-heading"><label htmlFor="password">{mode === "reset" ? "Nova senha" : "Senha"}</label>
+          {mode === "login" && <Link className="text-link" href="/recuperar-senha">Esqueci minha senha</Link>}
+        </div>
         <div className="password-input">
           <input id="password" name="password" type={visible ? "text" : "password"}
             placeholder={newPassword ? "Pelo menos 12 caracteres" : "Sua senha"}
             autoComplete={newPassword ? "new-password" : "current-password"} minLength={newPassword ? 12 : undefined}
             maxLength={128} required aria-invalid={!!state.fields?.password}
             aria-describedby={state.fields?.password ? "password-error" : undefined} />
-          <button type="button" className="icon-button motion-icon-swap" data-swapped={visible} aria-label={visible ? "Ocultar senha" : "Mostrar senha"} onClick={() => setVisible(!visible)}>
+          <button type="button" className="icon-button motion-icon-swap" data-swapped={visible} aria-label={visible ? "Ocultar senha" : "Mostrar senha"} aria-pressed={visible} onClick={() => setVisible(!visible)}>
             <Eye size={18} aria-hidden="true" /><EyeOff size={18} aria-hidden="true" />
           </button>
         </div>
@@ -73,12 +76,10 @@ export function AuthForm({ mode, referral, selection, initialEmail }: { mode: Au
       </div>}
     </fieldset>
     {(mode === "login" || mode === "signup") && <div className="auth-options">
-      <label><input type="checkbox" name="remember_email" defaultChecked={!!initialEmail} /> Lembrar meu e-mail</label>
-      {mode === "login" && <Link className="text-link" href="/recuperar-senha">Esqueci minha senha</Link>}
+      <label><input type="checkbox" name="remember_email" defaultChecked={!!initialEmail} disabled={pending} /> Lembrar meu e-mail</label>
     </div>}
-    <button className="btn btn--primary auth-submit" type="submit" disabled={pending || !!state.success} aria-busy={pending} aria-label={label}>
-      <span className="auth-submit-content" aria-hidden="true">{label}<ArrowRight size={18} /></span>
-      <span className="auth-submit-loader" aria-hidden="true"><span className="skeleton auth-submit-skeleton" /></span>
+    <button className="btn btn--primary auth-submit" type="submit" disabled={pending || !!state.success} aria-busy={pending} aria-label={pending ? loading : label}>
+      <ActionLabel pending={pending} idle={<>{label}<ArrowRight size={18} aria-hidden="true" /></>} busy={loading} />
     </button>
     <p key={state.error || state.success || "pending"} className={pending ? "sr-only" : state.success ? "form-success motion-feedback" : "field-error motion-feedback"} role="status">
       {pending ? loading : state.error || state.success}
