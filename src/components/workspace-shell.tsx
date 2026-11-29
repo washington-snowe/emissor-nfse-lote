@@ -14,6 +14,7 @@ import { chooseCompany, formatCompanyDocument, workspaceDestination, type Naviga
 const sections = [
   { label: "Emitir", Icon: Upload, items: [
     { area: "imports", label: "Notas em lote", Icon: Upload },
+    { area: "standalone", label: "Nota avulsa", Icon: FileText },
     { area: "history", label: "Importações salvas", Icon: History },
   ] },
   { label: "Empresa", Icon: Building2, items: [

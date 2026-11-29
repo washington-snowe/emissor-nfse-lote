@@ -10,6 +10,8 @@ O usuário aprovou iniciar a fundação com Next.js, React, TypeScript, Vercel e
 
 Autorização posterior: o usuário solicitou implementar o sistema completo, incluindo emissão, com Vercel/Supabase por enquanto e sem VPS. O histórico autoriza mudanças, testes e publicação das versões testadas no GitHub/Vercel. Não contratar serviços nem emitir documentos reais sem a configuração e a confirmação da operação correspondente. Consultar `docs/execucao-sistema.md`; não declarar sistema completo por entregar somente os módulos intermediários.
 
+Atualização de 29/11/2026: o usuário pediu restaurar a nota avulsa. A migração **27** (`202611290027_restore_standalone_production.sql`) já foi aplicada administrativamente e suas permissões foram conferidas, substituindo a antiga restrição de novas emissões somente por CSV. Não pedir para repeti-la. A emissão individual exige revisão explícita, prontidão de produção e consentimento vinculado ao hash imutável do lote; o envio por e-mail é opcional e separado. O fluxo usa a mesma fila, numeração, consumo e reconciliação; não fabricar relatório para enfileirar uma nota individual. Detalhes em `docs/nota-avulsa-producao.md`. A validação utilizou dados sintéticos e não emitiu notas ou e-mails reais.
+
 ## Arquitetura proposta
 
 Next.js App Router com React e TypeScript na Vercel; Supabase Auth, PostgreSQL e Storage privado. Worker fiscal, fila e gerenciador de chaves serão definidos separadamente, sem processamento longo em requisições Vercel. A proposta Django/Celery em `docs/arquitetura.md` é histórica, substituída pela decisão `docs/decisoes/0001-vercel-supabase.md`. Não usar export estático: autenticação exige cookies e código de servidor.

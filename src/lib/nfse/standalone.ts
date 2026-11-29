@@ -10,7 +10,7 @@ export function todayInBrazil(now = new Date()) {
 }
 export type StandaloneDefaults = { recipient: FiscalPerson; intermediary?: FiscalPerson; commissionType: string; configuration: FiscalProfile };
 
-export function prepareStandalone(value: unknown, issuerCnpj: string, regime: string, validFrom: string) {
+export function prepareStandalone(value: unknown, issuerCnpj: string, regime: string, validFrom: string, environment: "homologation" | "production" = "homologation") {
   try {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const raw = value as Record<string, unknown>;
@@ -23,7 +23,7 @@ export function prepareStandalone(value: unknown, issuerCnpj: string, regime: st
     const recipient = cleanFiscalPerson(raw.recipient), intermediary = raw.intermediary ? cleanFiscalPerson(raw.intermediary) : undefined;
     const foreignAmount = typeof raw.foreignAmount === "string" && raw.foreignAmount.trim() ? parseBrlInput(raw.foreignAmount) : undefined;
     if (foreignAmount === null) return null;
-    const built = buildDps({ environment: "homologation", issuerCnpj, profile: configuration, dpsNumber: "1", amount, foreignAmount,
+    const built = buildDps({ environment, issuerCnpj, profile: configuration, dpsNumber: "1", amount, foreignAmount,
       recipient, intermediary, competenceDate: raw.competenceDate, emissionTime: `${raw.competenceDate}T12:00:00+00:00` });
     return { configuration, data: { amount, competenceDate: raw.competenceDate, recipient, intermediary,
       foreignAmount, commissionType: raw.commissionType.trim(), reference: raw.reference.trim() }, probeXml: built.xml };

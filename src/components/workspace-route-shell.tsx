@@ -12,6 +12,7 @@ function routeArea(path: string, section: string | null): WorkspaceArea {
     if (path.endsWith("/fiscal")) return section === "avancado" ? "advanced" : "service";
     return "companies";
   }
+  if (path === "/painel/notas/nova") return "standalone";
   if (path.startsWith("/painel/notas")) return "invoices";
   if (path.startsWith("/painel/importacoes/historico")) return "history";
   if (path.startsWith("/painel/importacoes")) return "imports";

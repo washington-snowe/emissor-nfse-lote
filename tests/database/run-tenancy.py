@@ -102,6 +102,10 @@ try:
     production_count = re.search(r'^PRODUCTION_ASSERTIONS=(\d+)$', production, re.M)
     assert production_count and int(production_count[1]) >= 40, 'Production/report/DANFSe assertions did not complete'
     print(f'Production/report/DANFSe: {production_count[1]} assertions passed (synthetic state only; no fiscal request)')
+    individual = sql('begin;\n' + (ROOT / 'tests/database/production-fixture.sql').read_text() + '\n' + (ROOT / 'tests/database/standalone-production.sql').read_text() + '\nrollback;')
+    individual_count = re.search(r'^STANDALONE_PRODUCTION_ASSERTIONS=(\d+)$', individual, re.M)
+    assert individual_count and int(individual_count[1]) >= 24, 'Individual production consent assertions did not complete'
+    print(f'Individual production/consent/isolation: {individual_count[1]} assertions passed (no fiscal or email request)')
 
     # Only in the disposable test database: slow concurrent INSERTs to expose uniqueness races.
     sql("""
@@ -500,6 +504,25 @@ try:
     assert sql(f"select transmit_count from public.fiscal_operations where id='{production_operation}';").strip() == '1'
     assert sql(f"set role service_role;select public.begin_fiscal_send_traced('{production_operation}','{recovery['lease_token']}','{pc['certificate']}','SYNTHETIC ONLY {production_dps}','BEGIN CERTIFICATE synthetic only');").strip() == 'f'
     print('Production concurrency: 8 confirmations -> 1 batch; 8 workers -> 1 lease; 8 reservations -> 1 number; 8 starts -> 1 intent; interrupted send -> GET-only reconciliation (no HTTP)')
+    # New individual confirmations share the same company lock and immutable source scope.
+    # The service queue has no direct SELECT grant on profiles; keep the lookup in this test-only trusted wrapper.
+    sql(f"""create function public.test_individual_concurrency() returns jsonb language plpgsql security definer as $$
+      declare p public.company_fiscal_profiles;begin
+      select * into p from public.company_fiscal_profiles where company_id='{pc['company']}' order by version desc limit 1;
+      return public.issue_standalone_for_environment('{pc['actor']}','{pc['company']}',p.id,p.configuration_sha256,gen_random_uuid(),
+      '{{"amount":"14.29","competenceDate":"2026-11-29","commissionType":"Synthetic concurrent individual","reference":"concurrent-individual-27","recipient":{{"kind":"cnpj","document":"11222333000181","country":"BR","legalName":"Synthetic recipient"}}}}',
+      p.configuration,false,0,'production',true,false);end $$;""")
+    def individual_enqueue(_):
+        return json.loads(sql("set role service_role;select public.test_individual_concurrency();").strip())['id']
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        individual_batches = list(pool.map(individual_enqueue, range(8)))
+    assert len(set(individual_batches)) == 1, 'Concurrent individual requests duplicated an operation'
+    individual_batch = individual_batches[0]
+    assert sql(f"select count(*) from public.fiscal_operations where batch_id='{individual_batch}';").strip() == '1'
+    assert sql(f"select count(*) from private.production_standalone_approvals where batch_id='{individual_batch}';").strip() == '1'
+    sql(f"update public.fiscal_operations set next_run_at=now()+interval '1 day' where batch_id='{individual_batch}';")
+    sql('drop function public.test_individual_concurrency();')
+    print('Individual production concurrency: 8 distinct requests for one payment -> 1 operation and 1 consent record (no HTTP)')
 
     cron_setup = (ROOT / "supabase/cron/invoice-email-worker.sql").read_text().replace("\nbegin;", "", 1).replace("\ncommit;", "", 1)
     cron_output = sql("begin;\n" + (ROOT / "tests/database/invoice-email-cron.sql").read_text() + "\n" + cron_setup + "\n" + (ROOT / "tests/database/invoice-email-cron-checks.sql").read_text() + "\nrollback;")

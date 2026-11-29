@@ -17,3 +17,13 @@ test("competência inicial usa São Paulo e dados da nota são validados com o p
   assert.equal(prepareStandalone({ ...value, competenceDate: "2027-01-01" }, "11222333000181", "mei", "2026-01-01"), null);
   assert.equal(prepareStandalone(value, "11222333000181", "mei", "2026-11-01"), null);
 });
+test("nota individual usa o leiaute do ambiente escolhido no servidor", () => {
+  const value = { amount: "12,34", competenceDate: "2026-11-29", commissionType: "Comissão sintética", reference: "payment-27", recipient, configuration: fiscalProfile };
+  const production = prepareStandalone(value, "11222333000181", "mei", "2026-01-01", "production");
+  const test = prepareStandalone(value, "11222333000181", "mei", "2026-01-01", "homologation");
+  assert.ok(production && test);
+  assert.match(production.probeXml, /<tpAmb>1<\/tpAmb>/);
+  assert.doesNotMatch(production.probeXml, /<finNFSe>/);
+  assert.match(test.probeXml, /<tpAmb>2<\/tpAmb>/);
+  assert.match(test.probeXml, /<finNFSe>0<\/finNFSe>/);
+});

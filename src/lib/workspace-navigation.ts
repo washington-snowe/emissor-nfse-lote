@@ -4,7 +4,7 @@ export const COMPANY_COOKIE = "emissor_company";
 export function workspaceDestination(area: string, companyId?: string) {
   const company = companyId && /^[0-9a-f-]{36}$/i.test(companyId) ? companyId : undefined;
   const paths: Record<WorkspaceArea, string> = {
-    admin: "/painel/admin", history: "/painel/importacoes/historico", emailTest: "/painel/notas/email-teste", overview: "/painel", invoices: "/painel/notas", imports: "/painel/importacoes", standalone: "/painel/importacoes",
+    admin: "/painel/admin", history: "/painel/importacoes/historico", emailTest: "/painel/notas/email-teste", overview: "/painel", invoices: "/painel/notas", imports: "/painel/importacoes", standalone: "/painel/notas/nova",
     companies: company ? `/painel/empresas/${company}` : "/painel/empresas",
     service: company ? `/painel/empresas/${company}/fiscal?secao=servico` : "/painel/empresas",
     advanced: company ? `/painel/empresas/${company}/fiscal?secao=avancado` : "/painel/empresas",

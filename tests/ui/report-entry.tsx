@@ -65,10 +65,13 @@ const review = <ReportReviewForm candidates={[
     { id: "test-review", version: Number(form.get("version")) + 1, sha256: "a".repeat(64), success: "Revisão sintética salva, sem banco ou emissão." };
 }} />;
 const standalone = <StandaloneInvoiceForm initial={{ configuration: { issuerMunicipality: "3550308", series: "1", simplesOption: "2", specialRegime: "0", serviceMunicipality: "3550308", nationalTaxCode: "010101", description: "Serviço sintético de afiliado", issTaxation: "1", issWithholding: "1", totals: { mode: "not_informed" } }, commissionType: "Comissões sintéticas Shopee", recipient: { kind: "cnpj", country: "BR", document: "11444777000161", legalName: "Tomador sintético Shopee", address: { country: "BR", postalCode: "00000000", municipalityCode: "3550308", street: "Endereço sintético", number: "1", district: "Distrito sintético" } } }}
-  companyId="test-company" competenceDate="2026-11-11" profileVersion={1} templateVersion={0} requestId="00000000-0000-4000-8000-000000000099" readiness="teste de interface; nenhuma conexão fiscal." action={async form => {
+  environment={parameters.has("production") ? "production" : "homologation"} productionReady={!parameters.has("unverified")} emailAvailable={parameters.has("email")} companyId="test-company" competenceDate="2026-11-11" profileVersion={1} templateVersion={0} requestId="00000000-0000-4000-8000-000000000099" readiness="teste de interface; nenhuma conexão fiscal." action={async form => {
     window.workflowUiTest.calls++;
     (window.workflowUiTest.requestIds ??= []).push(String(form.get("request_id")));
     window.workflowUiTest.standaloneJson = String(form.get("payload"));
+    if (form.get("reviewed") !== "on") throw new Error("Missing explicit individual consent");
+    window.workflowUiTest.submittedEnvironment = form.get("environment");
+    window.workflowUiTest.emailOptIn = form.get("send_email");
     window.workflowUiTest.templateVersion = String(form.get("template_version"));
     await new Promise(resolve => setTimeout(resolve, 150));
     return window.workflowUiTest.calls === 1 ? { error: "Falha sintética preserva sua solicitação." } : { id: "test-batch", templateVersion: 1, success: "Preparação sintética, sem banco ou emissão." };
@@ -90,7 +93,7 @@ function OperationsFixture(){
 }
 const operations=<OperationsFixture/>;
 createRoot(document.getElementById("root")!).render(
-  <WorkspaceShell name="Pessoa sintética de teste" email="interface@emissor.example" active={screen === "profile" ? "profile" : screen === "plans" ? "subscription" : screen === "login" ? "login" : "imports"} companies={[{id:"00000000-0000-4000-8000-000000000001",legal_name:"Empresa sintética A com nome extenso",cnpj:"11222333000181"},{id:"00000000-0000-4000-8000-000000000002",legal_name:"Empresa sintética B",cnpj:"11444777000161"}]} companyId="00000000-0000-4000-8000-000000000001">
+  <WorkspaceShell name="Pessoa sintética de teste" email="interface@emissor.example" active={screen === "standalone" ? "standalone" : screen === "profile" ? "profile" : screen === "plans" ? "subscription" : screen === "login" ? "login" : "imports"} companies={[{id:"00000000-0000-4000-8000-000000000001",legal_name:"Empresa sintética A com nome extenso",cnpj:"11222333000181"},{id:"00000000-0000-4000-8000-000000000002",legal_name:"Empresa sintética B",cnpj:"11444777000161"}]} companyId="00000000-0000-4000-8000-000000000001">
     <div className="dashboard-content report-page">
       <p>Ambiente isolado de teste de interface · empresas e arquivo fictícios</p>
       <span className="eyebrow">{["profile","login","plans","referrals"].includes(screen ?? "") ? "Conta" : "Relatórios de comissões"}</span>

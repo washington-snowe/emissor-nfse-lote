@@ -1,5 +1,10 @@
 # Produção por relatório e DANFS-e
 
+Atualização de 29/11/2026: a emissão individual também foi restaurada, por
+solicitação do usuário, com consentimento próprio e os mesmos controles de
+produção. Consulte [nota avulsa em produção](nota-avulsa-producao.md). A
+restrição a relatórios abaixo registra a implementação inicial.
+
 Novas emissões partem somente do CSV mensal Shopee, sem receber PDF de afiliado ou criar nota avulsa. O usuário autorizou implementar produção fiscal, XML/DANFS-e e a entrega por e-mail; Stripe e reformulação da interface ficam para depois da conferência fiscal real. Dados pessoais, valores e hash do relatório real não entram em Git, testes ou logs.
 
 ## Mudança da fonte do PDF

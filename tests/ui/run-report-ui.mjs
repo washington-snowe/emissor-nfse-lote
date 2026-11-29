@@ -152,9 +152,10 @@ try {
   assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0,"automatic import must not upload an unsupported layout");
   for(const width of [1440,768,390]){
     await page.setViewportSize({width,height:844});await page.goto(`${origin}/?screen=quick&production=1`);
-    const consent=page.getByRole('checkbox',{name:/Revisei os valores/}),submit=page.getByRole('button',{name:'Revisei, confirmar e emitir em produção'});
-    assert.ok(await submit.isDisabled());assert.ok((await consent.locator('..').innerText()).includes('emissão real deste lote em produção'));
-    assert.ok((await consent.locator('..').innerText()).includes('DANFS-e aos vendedores'));
+    const consent=page.getByRole('checkbox',{name:/Revisei os valores/}),submit=page.getByRole('button',{name:'Confirmar e emitir em produção'});
+    assert.ok((await page.locator('.quick-review-dialog .report-table th').first().boundingBox()).height <= 64,'source header must remain readable on mobile');
+    assert.ok(await submit.isDisabled());assert.ok((await consent.locator('..').innerText()).includes('emissão em produção'));
+    assert.ok((await consent.locator('..').innerText()).includes('DANFS-e aos e-mails exibidos'));
     assert.ok(await page.getByText('Envio ao vendedor: seller-2@example.com',{exact:true}).isVisible());
     assert.equal(await page.getByRole('link',{name:'Emitir avulsa',exact:true}).count(),0);
     await consent.check();await submit.click();await page.getByRole('alert').filter({hasText:'Falha sintética'}).waitFor();
@@ -163,12 +164,12 @@ try {
     await page.screenshot({path:path.join(root,`shots/reports/production-${width}.png`),fullPage:true});
   }
   await page.goto(`${origin}/?screen=quick&production=1&production-check=1`);
-  await page.getByRole('button',{name:'Revisei, confirmar e emitir em produção'}).waitFor();
+  await page.getByRole('button',{name:'Confirmar e emitir em produção'}).waitFor();
   await page.waitForFunction(()=>window.workflowUiTest.productionChecks===1&&window.workflowUiTest.productionVerified);
   await page.waitForFunction(()=>!document.querySelector('.quick-review-dialog-body')?.textContent.includes('Acesso à produção'));
   assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0,'automatic preflight must not confirm or issue');
   assert.ok(!await page.getByRole('checkbox',{name:/Revisei os valores/}).isChecked());
-  await page.getByRole('checkbox',{name:/Revisei os valores/}).check();assert.ok(await page.getByRole('button',{name:'Revisei, confirmar e emitir em produção'}).isEnabled());
+  await page.getByRole('checkbox',{name:/Revisei os valores/}).check();assert.ok(await page.getByRole('button',{name:'Confirmar e emitir em produção'}).isEnabled());
   await page.goto(`${origin}/?screen=operations&production=1`);
   const productionCard=page.locator('.invoice-list-row').filter({hasText:'Tomador sintético C'});
   await productionCard.getByText('Autorizada em produção',{exact:true}).waitFor();
@@ -177,11 +178,53 @@ try {
   assert.equal(await productionCard.getByRole('button',{name:'Conferir DANFS-e'}).count(),0);
   console.log('Production UI: explicit real issuance/email consent, automatic read-only access check without issuing, private XML/DANFSe links and no overflow at 3 widths.');
 
+  for (const width of [1440,768,390,320]) {
+    await page.setViewportSize({width,height:width<640?640:1000});
+    await page.goto(`${origin}/?screen=standalone&production=1&email=1`);
+    await page.getByLabel('Quanto você vai faturar?',{exact:false}).fill('12,34');
+    await page.getByRole('button',{name:'Revisar nota',exact:true}).click();
+    const single=page.getByRole('dialog',{name:'Confira sua nota'});
+    await single.getByText('R$ 12,34',{exact:true}).waitFor();
+    const confirm=single.getByRole('button',{name:'Confirmar e emitir em produção',exact:true});
+    assert.ok(await confirm.isDisabled());assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
+    await single.getByRole('checkbox').check();
+    await page.screenshot({path:path.join(root,`shots/reports/individual-review-${width}.png`),fullPage:true});
+    const bounds=await single.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width+1);
+    const buttonBounds=await confirm.boundingBox();assert.ok(buttonBounds.y+buttonBounds.height<=await page.evaluate(()=>innerHeight));
+    await single.getByRole('button',{name:'Voltar e editar'}).click();
+    assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
+    assert.equal(await page.getByLabel('Quanto você vai faturar?',{exact:false}).inputValue(),'12,34');
+    await page.getByRole('button',{name:'Revisar nota',exact:true}).click();
+    assert.ok(!await single.getByRole('checkbox').isChecked());
+    await single.getByRole('checkbox').check();await confirm.click();
+    await single.getByRole('alert').filter({hasText:'Falha sintética preserva'}).waitFor();
+    await confirm.click();await page.getByRole('link',{name:'Acompanhar operação'}).waitFor();
+    const requests=await page.evaluate(()=>window.workflowUiTest.requestIds);assert.equal(requests[0],requests[1]);
+    assert.equal(await page.evaluate(()=>window.workflowUiTest.submittedEnvironment),'production');
+    assert.equal(await page.evaluate(()=>window.workflowUiTest.emailOptIn),null);
+    await page.getByRole('button',{name:'Preparar outra nota'}).click();
+    await page.getByLabel('Quanto você vai faturar?',{exact:false}).fill('7,89');
+    await page.getByText('Alterar dados da nota',{exact:true}).click();
+    await page.locator('[name="single-recipient.email"]').fill('fixture@example.com');
+    await page.getByRole('checkbox',{name:/Enviar o XML/}).check();
+    await page.getByRole('button',{name:'Revisar nota',exact:true}).click();
+    await single.getByText(/por e-mail para fixture@example.com/).waitFor();
+    await single.getByRole('checkbox').check();await confirm.click();
+    await page.getByRole('link',{name:'Acompanhar operação'}).waitFor();
+    assert.equal(await page.evaluate(()=>window.workflowUiTest.emailOptIn),'on');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await page.goto(`${origin}/?screen=standalone&production=1&unverified=1`);
+  assert.ok(await page.getByRole('button',{name:'Revisar nota',exact:true}).isDisabled());
+  assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
+  console.log('Individual production UI: review before dispatch, fresh consent after edits, stable retry ID, optional email and pending access guard at 4 viewport widths.');
+
+
   for(const width of [1440,390,320]){
     await page.setViewportSize({width,height:width<640?640:900});
     await page.goto(`${origin}/?screen=quick&production=1`);
     const modal=page.getByRole('dialog'),footer=modal.locator('.quick-review-confirm'),body=modal.locator('.quick-review-dialog-body');
-    const consent=footer.getByRole('checkbox',{name:/Revisei os valores/}),emit=footer.getByRole('button',{name:'Revisei, confirmar e emitir em produção',exact:true});
+    const consent=footer.getByRole('checkbox',{name:/Revisei os valores/}),emit=footer.getByRole('button',{name:'Confirmar e emitir em produção',exact:true});
     await modal.getByText('Alterar dados',{exact:true}).click();
     await modal.locator('[name="competenceDate"]').fill('2026-11-01');await consent.check();
     await body.evaluate(element=>{element.scrollTop=element.scrollHeight;});
@@ -200,7 +243,7 @@ try {
     const blockedFooter=page.locator('.quick-review-confirm'),blockedBody=page.locator('.quick-review-dialog-body');
     await page.getByText('A verificação de produção sintética não foi concluída. Confira o diagnóstico.',{exact:true}).waitFor();
     await blockedFooter.getByRole('checkbox',{name:/Revisei os valores/}).check();await blockedBody.evaluate(element=>{element.scrollTop=element.scrollHeight;});
-    assert.ok(await blockedFooter.getByRole('button',{name:'Revisei, confirmar e emitir em produção',exact:true}).isDisabled());
+    assert.ok(await blockedFooter.getByRole('button',{name:'Confirmar e emitir em produção',exact:true}).isDisabled());
     await blockedFooter.getByRole('status').filter({hasText:'O acesso à produção ainda precisa ser confirmado'}).waitFor();
     const blockedHint=await blockedFooter.locator('#quick-review-hint').boundingBox();assert.ok(blockedHint.y>=0);
     await blockedFooter.getByRole('button',{name:'Ver pendência de produção',exact:true}).click();
@@ -215,19 +258,19 @@ try {
   await page.getByText('Alterar dados',{exact:true}).click();await page.locator('[name="competenceDate"]').fill('2026-11-01');
   await page.locator('.quick-review-confirm').getByRole('button',{name:'Conferir prévia',exact:true}).click();
   await page.locator('.quick-review-confirm').getByRole('alert').filter({hasText:'Não foi possível atualizar a prévia'}).waitFor();
-  await page.getByRole('checkbox',{name:/Revisei os valores/}).check();assert.ok(await page.getByRole('button',{name:'Revisei, confirmar e emitir em produção',exact:true}).isDisabled());
+  await page.getByRole('checkbox',{name:/Revisei os valores/}).check();assert.ok(await page.getByRole('button',{name:'Confirmar e emitir em produção',exact:true}).isDisabled());
   assert.equal(await page.locator('[name="competenceDate"]').inputValue(),'2026-11-01');assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
-  const failedButton=await page.getByRole('button',{name:'Revisei, confirmar e emitir em produção',exact:true}).boundingBox();assert.ok(failedButton.y+failedButton.height<=await page.evaluate(()=>innerHeight),'failed refresh must keep its error and confirmation on screen');
+  const failedButton=await page.getByRole('button',{name:'Confirmar e emitir em produção',exact:true}).boundingBox();assert.ok(failedButton.y+failedButton.height<=await page.evaluate(()=>innerHeight),'failed refresh must keep its error and confirmation on screen');
   console.log('Review footer: pending reason stays next to confirmation at 3 widths; refresh reads edited fields and requires fresh consent; failed production check reveals its diagnostic without bypassing guards or issuing.');
 
   await page.goto(`${origin}/?screen=quick&transmission-off=1`);
   await page.getByText(/Você pode marcar a revisão e preparar o lote/).waitFor();
   await page.getByRole("checkbox",{name:/Revisei os valores/}).check();
-  assert.equal(await page.getByRole("button",{name:"Revisei, confirmar e emitir em homologação",exact:true}).isDisabled(),false,"disabled transmission must not disable review or preparation");
+  assert.equal(await page.getByRole("button",{name:"Confirmar e emitir em homologação",exact:true}).isDisabled(),false,"disabled transmission must not disable review or preparation");
   assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
   await page.goto(`${origin}/?screen=quick&preview-pending=1`);
   await page.getByRole("checkbox",{name:/Revisei os valores/}).check();
-  assert.equal(await page.getByRole("button",{name:"Revisei, confirmar e emitir em homologação",exact:true}).isDisabled(),true,"review acknowledgement cannot bypass invalid preview");
+  assert.equal(await page.getByRole("button",{name:"Confirmar e emitir em homologação",exact:true}).isDisabled(),true,"review acknowledgement cannot bypass invalid preview");
   assert.ok(await page.locator('#quick-review-hint').innerText().then(text=>text.includes('vigência do perfil fiscal')));
   assert.equal(await page.getByRole("checkbox",{name:/Revisei os valores/}).getAttribute('aria-describedby'),'quick-review-hint');
   await page.getByRole("button",{name:"Conferir prévia",exact:true}).click();
@@ -250,7 +293,7 @@ try {
     const bounds=await modal.boundingBox();assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=width&&bounds.y+bounds.height<=(width<640?640:900)+1,`Modal bounds ${width}`);
     const body=modal.getByRole('region',{name:'Dados e notas para revisão',exact:true});
     assert.ok(await body.evaluate(element=>element.scrollHeight>element.clientHeight),`Review must scroll inside the popup at ${width}`);
-    const submit=modal.getByRole('button',{name:'Revisei, confirmar e emitir em homologação',exact:true});
+    const submit=modal.getByRole('button',{name:'Confirmar e emitir em homologação',exact:true});
     await modal.evaluate(async element => {
       await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => undefined)));
     });
@@ -279,8 +322,8 @@ try {
     const modal=page.getByRole('dialog',{name:'Revise e emita seu lote.',exact:true});await modal.waitFor();
     assert.equal(await modal.getByText(/Envio ao vendedor:/).count(),4);
     assert.ok(await modal.getByText(/somente o endereço de teste configurado/).isVisible());
-    await modal.getByRole('checkbox',{name:/Também autorizo a entrega/}).check();
-    const submit=modal.getByRole('button',{name:'Revisei, confirmar e emitir em homologação',exact:true});
+    await modal.getByRole('checkbox',{name:/entrega dos documentos no e-mail de teste/}).check();
+    const submit=modal.getByRole('button',{name:'Confirmar e emitir em homologação',exact:true});
     const box=await submit.boundingBox();assert.ok(box.y+box.height<=640,'email consent footer must stay visible');
     await submit.click();await page.getByRole('alert').filter({hasText:'Falha sintética preserva'}).waitFor();
     assert.equal(await page.evaluate(()=>window.workflowUiTest.emailOptIn),'on');
@@ -291,7 +334,7 @@ try {
     await page.setViewportSize({width,height:900});await page.goto(`${origin}/?screen=quick&validity-case=1`);
     await page.getByRole("heading",{name:"A competência está certa? Ajuste a vigência do serviço.",exact:true}).waitFor();
     const consent=page.getByRole("checkbox",{name:/Revisei os valores/});await consent.check();
-    assert.equal(await page.getByRole("button",{name:"Revisei, confirmar e emitir em homologação",exact:true}).isDisabled(),true);
+    assert.equal(await page.getByRole("button",{name:"Confirmar e emitir em homologação",exact:true}).isDisabled(),true);
     await page.getByRole("button",{name:/Os mesmos parâmetros já valiam em 31\/10\/2026/}).click();
     await page.getByRole("status").filter({hasText:"Vigência conferida"}).waitFor();
     assert.equal(await consent.isChecked(),false);assert.equal(await consent.isDisabled(),false);
@@ -299,14 +342,14 @@ try {
     assert.equal(await page.evaluate(()=>window.workflowUiTest.validityAdjustments),1);
     const adjustedInput=JSON.parse(await page.evaluate(()=>window.workflowUiTest.validityInput));assert.equal(adjustedInput.competenceDate,"2026-10-31");
     assert.equal(await page.locator('[name="competenceDate"]').inputValue(),"2026-10-31");
-    await consent.check();assert.equal(await page.getByRole("button",{name:"Revisei, confirmar e emitir em homologação",exact:true}).isDisabled(),false);
+    await consent.check();assert.equal(await page.getByRole("button",{name:"Confirmar e emitir em homologação",exact:true}).isDisabled(),false);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Validity adjustment overflow ${width}`);
     console.log(`Profile validity ${width}px: date-only acknowledgement, competence preserved, consent reset and no invoice queued`);
   }
   for(const width of [1440,820,390,320]){
     await page.setViewportSize({width,height:900});await page.goto(`${origin}/?screen=quick`);
     const consent=page.getByRole("checkbox",{name:/Revisei os valores/});
-    const submit=page.getByRole("button",{name:"Revisei, confirmar e emitir em homologação",exact:true});
+    const submit=page.getByRole("button",{name:"Confirmar e emitir em homologação",exact:true});
     await page.getByRole("heading",{name:"Revise e emita seu lote.",exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
     assert.equal(await submit.isDisabled(),true);assert.equal(await consent.isChecked(),false);
@@ -329,7 +372,7 @@ try {
     await page.locator('[name="competenceDate"]').fill("2026-11-01");
     assert.equal(await page.getByRole("checkbox",{name:/Revisei os valores/}).isChecked(),false);
     assert.equal(await page.getByRole("checkbox",{name:/Revisei os valores/}).isDisabled(),false,"dirty preview permits acknowledgement, while emission remains blocked until refreshed");
-    assert.equal(await page.getByRole("button",{name:"Revisei, confirmar e emitir em homologação",exact:true}).isDisabled(),true);
+    assert.equal(await page.getByRole("button",{name:"Confirmar e emitir em homologação",exact:true}).isDisabled(),true);
     await page.getByRole("button",{name:"Atualizar prévia",exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.quick-review .report-totals')?.textContent.includes('01/11/2026'));
     assert.equal(await page.getByRole("checkbox",{name:/Revisei os valores/}).isChecked(),false);
@@ -547,10 +590,12 @@ try {
     assert.equal(await page.locator('[name="competenceDate"]').inputValue(), '2026-11-11');
     await page.getByLabel('Quanto você vai faturar?', { exact: false }).fill('862,36');
     await page.screenshot({ path: path.join(root, `shots/reports/standalone-ready-${width}.png`), fullPage: true });
-    await page.getByRole('button', { name: 'Preparar nota em homologação' }).click();
+    await page.getByRole('button', { name: 'Revisar nota', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Confira sua nota' }).getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Confirmar e emitir em homologação', exact: true }).click();
     await page.getByRole('alert').filter({ hasText: 'Falha sintética preserva' }).waitFor();
     assert.equal(await page.locator('[name="amount"]').inputValue(), '862,36');
-    await page.getByRole('button', { name: 'Preparar nota em homologação' }).click();
+    await page.getByRole('button', { name: 'Confirmar e emitir em homologação', exact: true }).click();
     await page.getByRole('link', { name: 'Acompanhar operação' }).waitFor();
     const payload = JSON.parse(await page.evaluate(() => window.workflowUiTest.standaloneJson));
     assert.equal(payload.recipient.document, '11444777000161');
@@ -566,7 +611,9 @@ try {
     await page.locator('[name="description"]').fill('Descrição sintética alterada pelo usuário');
     await page.locator('[name="single-recipient.legalName"]').fill('Tomador sintético editado');
     assert.equal(await page.locator('.standalone-recipient > strong').innerText(), 'Tomador sintético editado');
-    await page.getByRole('button', { name: 'Preparar nota em homologação' }).click();
+    await page.getByRole('button', { name: 'Revisar nota', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Confira sua nota' }).getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Confirmar e emitir em homologação', exact: true }).click();
     await page.getByRole('link', { name: 'Acompanhar operação' }).waitFor();
     const nextIds = await page.evaluate(() => window.workflowUiTest.requestIds);
     assert.notEqual(nextIds[2], nextIds[1]);

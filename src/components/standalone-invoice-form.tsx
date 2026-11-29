@@ -1,15 +1,25 @@
 "use client";
-import { useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
 import type { FiscalProfile } from "@/lib/nfse/dps";
 import type { StandaloneDefaults } from "@/lib/nfse/standalone";
 import type { FiscalActionState } from "@/app/painel/notas/actions";
 import { PersonFields, personFromForm } from "@/components/report-review-form";
+import { ProductionAccessCheck } from "@/components/production-access-check";
+import { parseBrlInput } from "@/lib/nfse/amount-input";
+import { formatFiscalBrl } from "@/lib/nfse/status";
+import { mailbox } from "@/lib/email/routing";
 
-export function StandaloneInvoiceForm({ initial, competenceDate, requestId, templateVersion = 0, profileVersion, companyId, readiness, action }: {
+export function StandaloneInvoiceForm({ initial, competenceDate, requestId, templateVersion = 0, companyId, readiness, environment = "homologation", productionReady = false, emailAvailable = false, action }: {
   initial: StandaloneDefaults; competenceDate: string; requestId: string; templateVersion?: number; profileVersion: number; companyId: string; readiness: string;
   action: (form: FormData) => Promise<FiscalActionState>;
+  environment?: "production" | "homologation"; productionReady?: boolean; emailAvailable?: boolean;
 }) {
+  const router = useRouter();
+  const refreshProduction = useCallback(async () => { router.refresh(); }, [router]);
+  const production = environment === "production", environmentLabel = production ? "produção" : "homologação";
   const [result, setResult] = useState<FiscalActionState>({}), [nonce, setNonce] = useState(requestId);
   const [pending, start] = useTransition();
   const [country, setCountry] = useState(initial.recipient.country);
@@ -20,6 +30,16 @@ export function StandaloneInvoiceForm({ initial, competenceDate, requestId, temp
   const [withholding, setWithholding] = useState(initial.configuration.issWithholding);
   const [totalsMode, setTotalsMode] = useState(initial.configuration.totals.mode);
   const [preview, setPreview] = useState({ legalName: initial.recipient.legalName, document: initial.recipient.document, competence: competenceDate });
+  const [draft, setDraft] = useState<{ request: FormData; amount: string; description: string; recipient: string; document: string; competence: string; email: string }>();
+  const [reviewed, setReviewed] = useState(false), [sendEmail, setSendEmail] = useState(false);
+  const reviewDialog = useRef<HTMLDialogElement>(null), reviewTitle = useRef<HTMLHeadingElement>(null), inFlight = useRef(false);
+  useEffect(() => {
+    const dialog = reviewDialog.current;
+    if (!draft || !dialog) return;
+    const overflow = document.body.style.overflow;
+    dialog.showModal(); document.body.style.overflow = "hidden"; reviewTitle.current?.focus();
+    return () => { document.body.style.overflow = overflow; if (dialog.open) dialog.close(); };
+  }, [draft]);
   const formRef = useRef<HTMLFormElement>(null), amountRef = useRef<HTMLInputElement>(null);
   const p = initial.configuration;
   const field = (name: string, label: string, value = "", required = false, maxLength = 60, type = "text") => <div className="field" key={name}>
@@ -31,6 +51,12 @@ export function StandaloneInvoiceForm({ initial, competenceDate, requestId, temp
     setPreview({ legalName: String(fields.get("single-recipient.legalName") ?? ""), document: String(fields.get("single-recipient.document") ?? ""), competence: String(fields.get("competenceDate") ?? "") });
   }} onSubmit={event => {
     event.preventDefault();
+    if (pending || production && !productionReady) return;
+    const trigger = (event.nativeEvent as SubmitEvent).submitter?.getBoundingClientRect();
+    if (trigger && reviewDialog.current) {
+      reviewDialog.current.style.setProperty("--review-trigger-x", `${trigger.left + trigger.width / 2}px`);
+      reviewDialog.current.style.setProperty("--review-trigger-y", `${trigger.top + trigger.height / 2}px`);
+    }
     const fields = new FormData(event.currentTarget), request = new FormData();
     const get = (name: string) => String(fields.get(name) ?? "").trim();
     const configuration: Record<string, unknown> = { ...p };
@@ -41,19 +67,32 @@ export function StandaloneInvoiceForm({ initial, competenceDate, requestId, temp
     configuration.totals = { mode: get("totals.mode"), percent: get("totals.percent"), federal: get("totals.federal"), state: get("totals.state"), municipal: get("totals.municipal") };
     request.set("request_id", nonce); request.set("template_version", String(result.templateVersion ?? templateVersion));
     if (fields.get("remember") === "on") request.set("remember", "on");
+    const recipient = personFromForm(fields, "single-recipient");
+    const amount = parseBrlInput(get("amount"));
+    if (!amount) { setResult({ error: "Informe um valor maior que zero, com até duas casas decimais." }); amountRef.current?.focus(); return; }
+    if (sendEmail && !mailbox(recipient.email)) {
+      setResult({ error: "Informe um e-mail válido para o tomador antes de preparar a entrega." });
+      const details = formRef.current?.querySelector<HTMLDetailsElement>(".standalone-details"); if (details) details.open = true;
+      formRef.current?.querySelector<HTMLInputElement>('[name="single-recipient.email"]')?.focus(); return;
+    }
+    request.set("environment", environment);
+    if (sendEmail) request.set("send_email", "on");
     request.set("payload", JSON.stringify({ amount: get("amount"), competenceDate: get("competenceDate"), reference: get("reference"),
-      commissionType: get("commissionType"), recipient: personFromForm(fields, "single-recipient"),
+      commissionType: get("commissionType"), recipient,
       intermediary: middle ? personFromForm(fields, "single-intermediary") : undefined, foreignAmount: get("foreignAmount") || undefined, configuration }));
-    start(async () => { try { setResult(await action(request)); } catch { setResult({ error: "Não foi possível confirmar. Repita esta mesma solicitação; o identificador protege contra dois envios." }); } });
+    setResult({ templateVersion: result.templateVersion }); setReviewed(false);
+    setDraft({ request, amount, description: String(configuration.description ?? ""), recipient: recipient.legalName, document: recipient.document, competence: get("competenceDate"), email: sendEmail ? recipient.email : "" });
   }}>
+    {production && !productionReady && <ProductionAccessCheck companyId={companyId} onVerified={refreshProduction} />}
     <fieldset disabled={pending || Boolean(result.id)}>
-      <legend>Valor da nota</legend>
-      <div className="field standalone-amount"><label htmlFor="single-amount">Quanto você vai faturar? *</label><div className="standalone-amount-input"><span aria-hidden="true">R$</span><input ref={amountRef} id="single-amount" name="amount" inputMode="decimal" placeholder="0,00" required maxLength={30} autoComplete="off" /></div><p className="field-hint">Use vírgula para os centavos. Ex.: 1.250,50.</p></div>
-      <div className="standalone-recipient"><span className="eyebrow">Tomador da nota</span><strong>{preview.legalName || "Informe o tomador"}</strong><span className="mono">{preview.document}</span><p>Competência: {preview.competence ? preview.competence.split("-").reverse().join("/") : "não informada"} · perfil base v{profileVersion}</p></div>
-      <p className="save-notice">Homologação · {readiness}</p>
+      <legend>Dados da nota</legend>
+      <div className="standalone-primary-grid"><div>
+        <div className="field standalone-amount"><label htmlFor="single-amount">Quanto você vai faturar? *</label><div className="standalone-amount-input"><span aria-hidden="true">R$</span><input ref={amountRef} id="single-amount" name="amount" inputMode="decimal" placeholder="0,00" required maxLength={30} autoComplete="off" /></div><p className="field-hint">Use vírgula para os centavos. Ex.: 1.250,50.</p></div>
+        {field("competenceDate", "Data de competência", competenceDate, true, 10, "date")}
+      </div><div className="standalone-recipient"><span className="field-title">Tomador da nota</span><strong>{preview.legalName || "Informe o tomador"}</strong><span>{preview.document}</span><p>Confira o tomador e os dados do serviço em “Alterar dados da nota”.</p></div></div>
+      <p className="field-hint standalone-readiness">{production ? "Produção" : "Homologação"} · {readiness}</p>
       <details className="company-details standalone-details"><summary>Alterar dados da nota</summary>
         <h3>Serviço e competência</h3><div className="form-grid">
-          {field("competenceDate", "Data de competência", competenceDate, true, 10, "date")}
           {field("commissionType", "Tipo de comissão", initial.commissionType, true, 120)}
           {field("reference", "Referência do pagamento, se houver", "", false, 200)}
         </div><p className="field-hint">Confira a competência do serviço. Para outro pagamento com os mesmos dados e valor, informe uma referência própria.</p>
@@ -86,12 +125,39 @@ export function StandaloneInvoiceForm({ initial, competenceDate, requestId, temp
         <p className="field-hint">Parâmetros adicionais de comércio exterior ficam no <Link className="text-link" href={`/painel/empresas/${companyId}/fiscal`}>perfil fiscal da empresa</Link>.</p>
         <label className="fiscal-checkbox"><input name="remember" type="checkbox" defaultChecked /> Usar estes dados nas próximas notas avulsas</label>
       </details>
+      {emailAvailable && <label className="fiscal-checkbox standalone-delivery"><input type="checkbox" checked={sendEmail} onChange={event => setSendEmail(event.target.checked)} /> Enviar o XML e o DANFS-e ao e-mail do tomador após a autorização.</label>}
+      {sendEmail && <p className="field-hint">Confira o endereço em “Alterar dados da nota”. {production ? "O destino aparecerá na revisão." : "Em homologação, a entrega usa somente o endereço de teste configurado."}</p>}
     </fieldset>
-    {result.error && <p className="form-error" role="alert">{result.error}</p>}
+    {result.error && !draft && <p className="form-error" role="alert">{result.error}</p>}
     {result.success && <p className="save-notice" role="status">{result.success}</p>}
     {result.id ? <div className="standalone-actions"><Link className="btn btn--primary" href={`/painel/notas/lotes/${result.id}`}>Acompanhar operação</Link><button className="btn btn--secondary" type="button" onClick={() => {
-      setNonce(crypto.randomUUID()); setResult({ templateVersion: result.templateVersion }); if (amountRef.current) amountRef.current.value = ""; requestAnimationFrame(() => amountRef.current?.focus());
-    }}>Preparar outra nota</button></div> : <button className="btn btn--primary" type="submit" disabled={pending}>{pending ? "Conferindo sua nota…" : "Preparar nota em homologação"}</button>}
-    <p className="field-hint">A nota será acompanhada na fila. Estar preparada não significa autorização fiscal.</p>
+      setNonce(crypto.randomUUID()); setResult({ templateVersion: result.templateVersion }); if (amountRef.current) amountRef.current.value = "";
+      const reference = formRef.current?.elements.namedItem("reference"); if (reference instanceof HTMLInputElement) reference.value = "";
+      requestAnimationFrame(() => amountRef.current?.focus());
+    }}>Preparar outra nota</button></div> : <button className="btn btn--primary" type="submit" disabled={pending || production && !productionReady}>Revisar nota</button>}
+    <p className="field-hint">A revisão não transmite a nota. Você confirma o envio na próxima etapa.</p>
+    <dialog ref={reviewDialog} className="quick-review-dialog standalone-review-dialog" aria-labelledby="standalone-review-title" aria-describedby="standalone-review-description"
+      onCancel={event => { if (pending) event.preventDefault(); }} onClose={() => { setDraft(undefined); setReviewed(false); }}>
+      <header className="quick-review-dialog-header"><div><span className="eyebrow">Nota avulsa · {environmentLabel}</span><h2 id="standalone-review-title" ref={reviewTitle} tabIndex={-1}>Confira sua nota</h2></div>
+        <button className="quick-review-close" type="button" aria-label="Fechar revisão da nota" disabled={pending} onClick={() => reviewDialog.current?.close()}><X size={20} aria-hidden="true" /></button></header>
+      <div className="quick-review-dialog-body" role="region" aria-label="Resumo da nota" tabIndex={0}><p id="standalone-review-description">Confira o resumo antes de autorizar {production ? "a emissão real" : "o teste em homologação"}.</p>
+        {draft && <><dl className="report-totals"><div><dt>Valor da nota</dt><dd>{formatFiscalBrl(draft.amount)}</dd></div><div><dt>Competência</dt><dd>{draft.competence.split("-").reverse().join("/")}</dd></div></dl>
+          <dl className="standalone-review-details"><div><dt>Tomador</dt><dd>{draft.recipient}<span>{draft.document}</span></dd></div><div><dt>Serviço</dt><dd>{draft.description}</dd></div>
+            <div><dt>Documentos</dt><dd>{draft.email ? production ? `XML e DANFS-e por e-mail para ${draft.email}` : "Entrega somente no e-mail de teste configurado." : "Download do XML e DANFS-e no painel."}</dd></div></dl></>}
+        <p className="field-hint">Confira se esta comissão já foi emitida em outro sistema ou em um relatório. O fluxo individual não identifica automaticamente essa equivalência.</p>
+      </div>
+      <div className="quick-review-confirm">
+        <label className="fiscal-checkbox"><input type="checkbox" checked={reviewed} disabled={pending} onChange={event => setReviewed(event.target.checked)} /> Revisei o valor, o tomador e a competência e autorizo {production ? "a emissão desta nota em produção" : "o envio desta nota em homologação"}{draft?.email ? " e a entrega dos documentos no endereço informado" : ""}.</label>
+        {result.error && <p className="form-error" role="alert">{result.error}</p>}
+        <div className="review-dialog-actions"><button className="btn btn--secondary" type="button" disabled={pending} onClick={() => reviewDialog.current?.close()}>Voltar e editar</button>
+          <button className="btn btn--primary" type="button" disabled={pending || !reviewed} onClick={() => {
+            if (!draft || !reviewed || inFlight.current) return;
+            inFlight.current = true; draft.request.set("reviewed", "on");
+            start(async () => { try { const next = await action(draft.request); setResult(next); if (next.id) setDraft(undefined); }
+              catch { setResult({ error: "Não foi possível confirmar o resultado. Repita esta mesma solicitação para consultar a operação existente." }); }
+              finally { inFlight.current = false; } });
+          }}>{pending ? "Confirmando…" : `Confirmar e emitir em ${environmentLabel}`}</button></div>
+      </div>
+    </dialog>
   </form>;
 }

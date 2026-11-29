@@ -15,7 +15,7 @@ export default function TermsPage() {
     </header>
     <section>
       <h2>1. Serviço e conta</h2>
-      <p>O Rex Notas é uma ferramenta independente para afiliados da Shopee. O serviço permite importar o relatório mensal de comissões por vendedor, revisar os dados e solicitar a emissão de NFS-e em lote. As funções disponíveis dependem do plano, do perfil fiscal e da configuração da empresa.</p>
+      <p>O Rex Notas é uma ferramenta independente para afiliados da Shopee. O serviço permite importar o relatório mensal de comissões por vendedor, revisar os dados e solicitar a emissão de NFS-e em lote ou preparar uma nota individual sem CSV. As funções disponíveis dependem do plano, do perfil fiscal e da configuração da empresa.</p>
       <p>Use dados atualizados, proteja suas credenciais de acesso e cadastre apenas empresas que você pode representar. Informe ao atendimento se suspeitar de acesso indevido à conta.</p>
     </section>
     <section>
