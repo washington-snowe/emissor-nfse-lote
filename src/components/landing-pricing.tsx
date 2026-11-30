@@ -35,6 +35,8 @@ export function LandingPricing() {
   const [visible, setVisible] = useState({ first: 1, last: 1 });
   const carousel = useRef<HTMLDivElement>(null);
   const pricingMotion = useRef<ViewTransition | null>(null);
+  const cadenceIndicator = useRef<HTMLSpanElement>(null);
+  const cadenceStretch = useRef<Animation | null>(null);
   usePlanCarouselDrag(carousel);
   const reading = useRef(false);
   const cadence = annual ? "annual" : "monthly";
@@ -62,6 +64,35 @@ export function LandingPricing() {
     };
   }, []);
 
+  useEffect(() => {
+    const stretch = cadenceStretch;
+    const motion = pricingMotion;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const stop = () => {
+      stretch.current?.cancel();
+      motion.current?.skipTransition();
+    };
+    const syncPreference = () => { if (preference.matches) stop(); };
+    preference.addEventListener("change", syncPreference);
+    return () => {
+      preference.removeEventListener("change", syncPreference);
+      stop();
+    };
+  }, []);
+
+  function stretchCadence() {
+    const indicator = cadenceIndicator.current;
+    if (!indicator?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Continue from the current shape on a quick reversal, without stretching text.
+    const currentScale = getComputedStyle(indicator).scale;
+    cadenceStretch.current?.cancel();
+    cadenceStretch.current = indicator.animate([
+      { scale: currentScale === "none" ? "1" : currentScale },
+      { scale: "1.12 .98", offset: .4 },
+      { scale: "1" },
+    ], { duration: 320, easing: "cubic-bezier(.4, 0, .2, 1)" });
+  }
+
   function revealRecommendation(value: number, behavior: ScrollBehavior, cycle: Cadence = cadence) {
     const viewport = carousel.current;
     const card = viewport?.children.item(plans.indexOf(estimateBestPlan(value, cycle).plan));
@@ -84,12 +115,16 @@ export function LandingPricing() {
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!canAnimate) {
       setAnnual(next === "annual");
+      if (!keyboard) stretchCadence();
       revealRecommendation(volume, keyboard ? "instant" : "auto", next);
       return;
     }
 
     const motion = document.startViewTransition({ types: ["rex-pricing"], update: () => {
-      if (pricingMotion.current === motion) flushSync(() => setAnnual(next === "annual"));
+      if (pricingMotion.current === motion) {
+        flushSync(() => setAnnual(next === "annual"));
+        stretchCadence();
+      }
     } });
     pricingMotion.current = motion;
     const clear = () => { if (pricingMotion.current === motion) pricingMotion.current = null; };
@@ -153,7 +188,7 @@ export function LandingPricing() {
           <h2 id="planos-titulo">Planos e preços</h2>
           <fieldset className="landing-cadence">
             <legend className="sr-only">Período da assinatura</legend>
-            <span className="landing-cadence-indicator" aria-hidden="true" />
+            <span ref={cadenceIndicator} className="landing-cadence-indicator" aria-hidden="true" />
             <label>
               <input type="radio" name="landing-cadence" checked={!annual} onChange={event => selectCadence("monthly", event.currentTarget.matches(":focus-visible"))} />
               <span>Mensal</span>

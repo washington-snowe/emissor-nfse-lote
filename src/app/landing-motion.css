@@ -66,7 +66,7 @@
   @supports selector(:active-view-transition-type(rex-pricing)) {
     html:active-view-transition-type(rex-pricing) { view-transition-name: none; }
     html:active-view-transition-type(rex-pricing)::view-transition { pointer-events: none; }
-    :active-view-transition-type(rex-pricing) .landing-cadence-indicator { view-transition-name: rex-billing-interval; transition: none; }
+    /* Keep the cadence background in the DOM: a transition snapshot would cover its labels. */
     :active-view-transition-type(rex-pricing) .billing-plan[data-recommended] > .landing-plan-outline {
       view-transition-name: rex-recommended-plan;
     }
@@ -75,7 +75,7 @@
       view-transition-name: var(--plan-price-layout);
       view-transition-class: rex-price;
     }
-    ::view-transition-group(rex-billing-interval), ::view-transition-group(rex-recommended-plan), ::view-transition-group(.rex-price) {
+    ::view-transition-group(rex-recommended-plan), ::view-transition-group(.rex-price) {
       animation-duration: 220ms;
       animation-timing-function: var(--rex-move);
     }
