@@ -7,6 +7,7 @@ import {X} from "lucide-react";
 import {ReportReviewForm} from "@/components/report-review-form";
 import {refreshQuickReview,confirmAndQueueQuickReview,adjustQuickReviewValidity} from "@/app/painel/importacoes/quick-actions";
 import type {QuickReviewData} from "@/lib/nfse/quick-review";
+import { reviewIssueMessage } from "@/lib/nfse/review-feedback";
 import {ProductionAccessCheck} from '@/components/production-access-check';
 
 const brl=(value:string)=>`R$ ${value.replace(/\.(\d{2})$/,",$1").replace(/\B(?=(\d{3})+(?!\d))/g,".")}`;
@@ -14,7 +15,7 @@ export function QuickReportReview({initial,companyName,fileName}: {initial:Quick
   const [data,setData]=useState(initial),[reviewed,setReviewed]=useState(false),[dirty,setDirty]=useState(false),[error,setError]=useState("");
   const [refreshing,setRefreshing]=useState(false),[refreshError,setRefreshError]=useState("");
   const [adjusting,setAdjusting]=useState(false),[validityNotice,setValidityNotice]=useState("");
-  const editForm=useRef<HTMLFormElement>(null),editPanel=useRef<HTMLDetailsElement>(null),editing=useRef(false);
+  const editForm=useRef<HTMLFormElement>(null),editing=useRef(false);
   const productionSection=useRef<HTMLDivElement>(null),validitySection=useRef<HTMLElement>(null);
   const dialog=useRef<HTMLDialogElement>(null),launcher=useRef<HTMLButtonElement>(null),title=useRef<HTMLHeadingElement>(null),bodyOverflow=useRef<string|null>(null);
   const [pending,start]=useTransition(),request=useRef<string|null>(null),router=useRouter();
@@ -42,11 +43,14 @@ export function QuickReportReview({initial,companyName,fileName}: {initial:Quick
   },[data.importId,data.input]);
   const productionPending=production&&!data.production?.ready;
   const blocker=dirty?"Os dados foram alterados. Atualize a prévia e revise o resumo novamente.":data.error??(productionPending?"O acesso à produção ainda precisa ser confirmado. Confira a verificação para continuar.":!data.digest?"A prévia ainda não está pronta para emissão. Confira os dados para continuar.":undefined);
-  const openChanges=()=>{if(editPanel.current)editPanel.current.open=true;};
+  const openChanges=()=>{const panel=editForm.current?.querySelector<HTMLDetailsElement>(".review-batch-settings");if(panel)panel.open=true;};
   const remedyLabel=!dirty&&productionPending?'Ver pendência de produção':!dirty&&data.validityAdjustment?'Ver ajuste de vigência':'Conferir prévia';
   const resolvePending=()=>{
     const target=!dirty&&productionPending?productionSection.current:!dirty&&data.validityAdjustment?validitySection.current:null;
     if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});return;}
+    const row=data.issues?.find(issue=>issue.row)?.row;
+    const line=row?editForm.current?.querySelector<HTMLDetailsElement>(`.review-note-row[data-row="${row}"]`):null;
+    if(line){line.open=true;line.scrollIntoView({block:'nearest'});line.querySelector<HTMLElement>('summary')?.focus();return;}
     openChanges();editForm.current?.requestSubmit();
   };
   async function adjustValidity(){
@@ -70,9 +74,9 @@ export function QuickReportReview({initial,companyName,fileName}: {initial:Quick
       <dl className="quick-review-context"><div><dt>Tomador</dt><dd>{p.recipientChoice==="single_recipient"?p.groups[0].recipient.legalName:"Vendedores revisados do relatório"}{p.recipientChoice==="single_recipient"&&<span className="report-cell-note">{p.groups[0].recipient.document}</span>}</dd></div><div><dt>Serviço e agrupamento</dt><dd>{p.commissionType}<span className="report-cell-note">{p.grouping==="per_row"?"Uma nota por linha do relatório":"Consolidação de dados idênticos do mesmo tomador"}</span></dd></div></dl>
       <p className="field-hint">A competência inicial é uma sugestão baseada no mês do relatório. Confira a data efetiva da prestação antes de confirmar.</p>
       {data.emailDelivery&&<p className="field-hint">{data.emailDelivery.enabled?(production?'O XML e o DANFS-e serão enviados a cada endereço de vendedor exibido abaixo.':"Entrega por e-mail preparada. Na homologação, somente o endereço de teste configurado receberá os documentos; os vendedores não receberão notas de teste."):"Envio de e-mails aguardando configuração do domínio e dos provedores. Os destinos previstos aparecem em cada nota."}</p>}
-      <div className="report-table-scroll" role="region" aria-label="Notas do lote para revisão" tabIndex={0}><table className="report-table"><thead><tr><th>Linhas do CSV</th><th>Tomador</th><th>Valor</th></tr></thead><tbody>{p.groups.map((g,i)=><tr key={i}><td className="mono">{g.sourceRows.join(", ")}</td><td><strong>{g.recipient.legalName}</strong><span className="report-cell-note mono">{g.recipient.document} · {g.recipient.country}</span>{data.emailDelivery?.routes[i]&&<span className="report-cell-note">Envio ao vendedor: {data.emailDelivery.routes[i].email??(data.emailDelivery.routes[i].reason==="ambiguous_recipient"?"agrupamento com destinos diferentes; revisar":"e-mail ausente ou inválido")}</span>}</td><td className="report-money mono">{brl(g.amount)}</td></tr>)}</tbody></table></div>
     </>}
-    <details ref={editPanel} className="quick-review-edit" inert={pending||adjusting}><summary>Alterar dados</summary><ReportReviewForm formRef={editForm} key={JSON.stringify(data.input)} candidates={data.candidates} initial={p} defaults={data.input} version={data.version} foreignForAll={data.foreignForAll} currency={data.currency} needsIntermediary={data.needsIntermediary} previewOnly
+    {!p && <dl className="report-totals"><div><dt>Linhas no relatório</dt><dd>{data.candidates.length}</dd></div><div><dt>Competência</dt><dd>{data.input.competenceDate ? data.input.competenceDate.split("-").reverse().join("/") : "A conferir"}</dd></div><div><dt>Conferência</dt><dd>Revise as linhas</dd></div></dl>}
+    <div inert={pending||adjusting}><ReportReviewForm formRef={editForm} key={JSON.stringify(data.input)} candidates={data.candidates} initial={p} defaults={data.input} version={data.version} foreignForAll={data.foreignForAll} currency={data.currency} needsIntermediary={data.needsIntermediary} previewOnly rowLayout issues={data.issues} emailRoutes={data.emailDelivery?.routes}
       onEdit={()=>{editing.current=true;setReviewed(false);setDirty(true);setError("");setRefreshError("");request.current=null;}}
       onPreviewStart={()=>{setRefreshing(true);setRefreshError("");setError("");setDirty(true);setReviewed(false);request.current=null;}}
       action={async(_previous,form)=>{
@@ -80,20 +84,19 @@ export function QuickReportReview({initial,companyName,fileName}: {initial:Quick
           const message=result.error??"Não foi possível atualizar a prévia.";setRefreshError(message);return {error:message};
         }catch{const message="Não foi possível atualizar a prévia. Confira sua conexão e tente novamente.";setRefreshError(message);return {error:message};}
         finally{setRefreshing(false);setReviewed(false);}
-      }}/>
-    </details>
+      }}/></div>
     {data.validityAdjustment&&<section ref={validitySection} tabIndex={-1} className="save-notice quick-review-validity" aria-labelledby="validity-adjustment-title"><h3 id="validity-adjustment-title">A competência está certa? Ajuste a vigência do serviço.</h3><p>O perfil começa em {data.validityAdjustment.currentFrom.split("-").reverse().join("/")}. Se estes mesmos parâmetros já valiam em {data.validityAdjustment.targetFrom.split("-").reverse().join("/")}, aplique o perfil desde essa data.</p><p className="field-hint">Este ajuste cria uma nova versão do perfil e mantém os parâmetros atuais.</p><button className="btn btn--secondary" type="button" disabled={pending||refreshing||adjusting||dirty} onClick={()=>void adjustValidity()} aria-busy={adjusting}><ActionLabel pending={adjusting} idle={`Os mesmos parâmetros já valiam em ${data.validityAdjustment.targetFrom.split("-").reverse().join("/")} · Ajustar vigência`} busy={"Ajustando a vigência…"} /></button></section>}
     {validityNotice&&<p className="save-notice" role="status">{validityNotice}</p>}
     {!data.transmissionEnabled&&<p className="field-hint">A transmissão em {environmentLabel} está desativada no servidor. Você pode marcar a revisão e preparar o lote; o envio ficará aguardando a liberação.</p>}
-    {data.issues?.length?<div className="save-notice"><p>Confira estes dados em Alterar dados:</p><ul>{data.issues.slice(0,15).map((issue,i)=><li key={i}>{issue.row?`Linha ${issue.row}: `:""}{issue.code==="unsupported_amount"?"valor ou moeda incompatível; confira o original.":issue.code==="duplicate_source"?"origem repetida no relatório.":"confira os dados em Alterar dados."}</li>)}</ul></div>:null}
+    {data.issues?.some(issue=>!issue.row)&&<div className="save-notice"><ul>{data.issues.filter(issue=>!issue.row).map((issue,i)=><li key={i}>{reviewIssueMessage(issue)}</li>)}</ul></div>}
     <Link className="text-link" href={`/painel/notas?empresa=${data.companyId}`}>Consultar notas já preparadas</Link>
     </div>
-    <form className="quick-review-confirm" onSubmit={event=>{event.preventDefault();if(!reviewed||!data.digest||dirty||refreshing||adjusting)return;
+    <form className="quick-review-confirm" onSubmit={event=>{event.preventDefault();if(!reviewed||!data.digest||dirty||refreshing||adjusting||blocker)return;
       const form=new FormData();form.set('environment',environment);form.set("reviewed","on");if(data.emailDelivery?.enabled)form.set("emailReviewed","on");form.set("input",JSON.stringify(data.input));form.set("digest",data.digest);form.set("version",String(data.version));form.set("request",request.current??=crypto.randomUUID());
       start(async()=>{setError("");try{const result=await confirmAndQueueQuickReview(data.importId,form);if(result.id)router.push(`/painel/notas/lotes/${result.id}`);else setError(result.error??"Não foi possível confirmar o lote.");}catch{setError("Não foi possível confirmar o resultado. Repita esta mesma solicitação; o lote não será duplicado.");}});
     }}><div id="quick-review-hint" className="quick-review-feedback" aria-live="polite">{refreshing||adjusting?<p className="field-hint" role="status">Conferindo a prévia. Aguarde para marcar a revisão do resumo atualizado…</p>:blocker||refreshError?<><p className={refreshError?"form-error":"field-hint"} role={refreshError?"alert":"status"}>{refreshError||<><strong>Antes de emitir:</strong> {blocker}</>}</p><button className="text-link quick-review-remedy" type="button" disabled={pending} onClick={resolvePending}>{remedyLabel}</button></>:!reviewed?<p className="field-hint">Marque que revisou o resumo para preparar este lote.</p>:null}</div>
       <label className="fiscal-checkbox"><input name="reviewed" type="checkbox" required aria-describedby="quick-review-hint" checked={reviewed} disabled={pending||refreshing||adjusting} onChange={e=>setReviewed(e.target.checked)}/> Revisei os valores, o tomador, a competência e o agrupamento e autorizo a emissão em {environmentLabel}{data.emailDelivery?.enabled?(production?" e o envio do XML e DANFS-e aos e-mails exibidos":" e a entrega dos documentos no e-mail de teste configurado"):""}.</label>
-      <button className="btn btn--primary" type="submit" aria-describedby="quick-review-hint" disabled={pending||refreshing||adjusting||!reviewed||!data.digest||dirty} aria-busy={pending}><ActionLabel pending={pending} idle={`Confirmar e emitir em ${environmentLabel}`} busy={"Confirmando e preparando o lote…"} /></button>
+      <button className="btn btn--primary" type="submit" aria-describedby="quick-review-hint" disabled={pending||refreshing||adjusting||!reviewed||!data.digest||dirty||Boolean(blocker)} aria-busy={pending}><ActionLabel pending={pending} idle={`Confirmar e emitir em ${environmentLabel}`} busy={"Confirmando e preparando o lote…"} /></button>
       {error&&<p className="form-error" role="alert">{error}</p>}
     </form>
     </dialog>

@@ -53,3 +53,29 @@ O CSV observado é um agregado mensal por loja. As chaves de origem preparadas c
 - `UI_TOOLS_DIR=/tmp/emissor-company-ui/node_modules node --experimental-strip-types tests/integration/quick-review-actions.mjs` executa as ações/helper reais com fronteiras Auth/DB/Next/worker explicitamente sintéticas. Exercita ausência de confirmação, digest adulterado, perfil obsoleto, sessão/tenant estrangeiros, XSD inválido, falha na confirmação e perda de resposta após enfileirar: uma revisão e um lote são reutilizados. Cada leitura privada contém o tenant da sessão. O banco real separado continua cobrindo os guards e transações das RPCs.
 
 Esta alteração reutiliza as migrações 3/8/9/10 já aplicadas; **não há nova migração**. Fila, sequência, assinatura, reconciliação, recibo e download mantêm seus guards. O contrato oficial já foi capturado; a verificação A1 automática está descrita em `verificacao-automatica-a1.md`. A homologação de uma nota e a liberação de produção continuam dependências reais; nenhum teste desta alteração enviou notas ou cobranças.
+
+## Revisão em linhas e endereços opcionais — 01/12/2026
+
+O popup conserva todas as linhas mesmo quando uma prévia não pode ser concluída.
+Cada resumo mostra vendedor, tomador, valor, entrega prevista e uma indicação de
+conferência. Expandir permite ver a pendência e editar os dados; competência,
+tomador comum e agrupamento ficam em **Alterar dados**. A atualização da prévia
+continua separada da autorização e sempre invalida o consentimento anterior.
+Campos obrigatórios dentro de detalhes fechados são revelados pela validação
+nativa, evitando bloqueio de foco invisível. Não há gravação de expansão no banco.
+
+O endereço nacional opcional continua podendo ser omitido. O formulário também
+permite omitir o endereço de uma pessoa no exterior identificada por `cNaoNIF`,
+quando o motivo real de ausência do NIF for explicitamente escolhido. Não escolhe
+esse motivo automaticamente, não inventa endereço e não descarta valores/linhas.
+Quando há NIF, a obrigatoriedade permanece: RN DPS_NFS-e 261/E0242 exige endereço
+no exterior para o tomador identificado por NIF e emitente CNPJ. A evidência do
+XSD e do anexo oficial previamente capturado está em
+`integrations/nfse/recipient-address.provenance.json`. A cardinalidade opcional
+do XSD não substitui regras fiscais condicionais; não representa aceitação SEFIN.
+
+Comércio exterior, moeda/valor por linha, identificação, perfil, consentimento,
+XSD, prontidão de produção e confirmação dos destinos continuam sendo validados.
+As mensagens por linha projetam apenas identificadores de campo reconhecidos,
+sem retornar texto livre de exceções. Nenhum SQL, novo A1 ou emissão real é
+necessário para validar esta alteração. Os testes usam dados sintéticos.

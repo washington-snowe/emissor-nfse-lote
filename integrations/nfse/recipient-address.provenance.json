@@ -1,0 +1,43 @@
+{
+  "verified_on": "2026-12-01",
+  "source": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_i-sefin_adn-dps_nfse-snnfse-v1-01-20260209.xlsx",
+  "sha256": "de5bc492959eadc8bfa7540e16939995924f2188f743648eaf84d3b31e9eeb7c",
+  "evidence": "Previously captured official workbook, matching the existing provenance hash. A new direct GET returned HTTP 404; no replacement document or acceptance was inferred.",
+  "rules": [
+    {
+      "sheet": "RN DPS_NFS-e",
+      "row": 264,
+      "rule": 261,
+      "code": "E0242",
+      "text": "Se o NIF do tomador de serviço foi informado e o emitente da DPS for identificado por CNPJ, então o grupo de informações de endereço no exterior do tomador do serviço deve ser informado obrigatoriamente."
+    },
+    {
+      "sheet": "LEIAUTE DPS_NFS-e ",
+      "row": 152,
+      "path": "NFSe/infNFSe/DPS/infDPS/toma/end",
+      "cardinality": "0-1"
+    }
+  ],
+  "schema_evidence": [
+    {
+      "file": "integrations/nfse/schemas/1.01/tiposComplexos_v1.01.xsd",
+      "sha256": "e8e09d525574cc224ca6d1f8d8eb0366043ab2a3aa8d0d234058e6244d60e371",
+      "type": "TCInfoPessoa",
+      "element": "end",
+      "minOccurs": 0
+    },
+    {
+      "file": "integrations/nfse/schemas/homologation/20261020/tiposComplexos_v1.01.xsd",
+      "sha256": "4f66f7c15bd3b05b3a16cbe5fa671b90c10e4c9c74276038730be1c8c794b721",
+      "type": "TCInfoPessoa",
+      "element": "end",
+      "minOccurs": 0
+    }
+  ],
+  "scope": [
+    "Allow absent address for cNaoNIF instead of requiring it for every foreign person.",
+    "Keep NIF address, identity, foreign-trade, amount, consent, XSD and production checks.",
+    "Never invent NIF exemption, country, address or discard an incomplete row.",
+    "No fiscal requests, migrations or changes to historical signed documents."
+  ]
+}

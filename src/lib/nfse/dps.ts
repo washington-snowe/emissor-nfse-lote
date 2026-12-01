@@ -79,7 +79,9 @@ function personXml(person: FiscalPerson) {
   else if (person.kind==="foreign") { check(nation!=="BR","recipient.country"); identity=tag("NIF",text(person.document,"recipient.nif",40)); }
   else { check(person.kind==="no_nif" && nation!=="BR" && ["0","1","2"].includes(person.document),"recipient.no_nif_reason"); identity=tag("cNaoNIF",person.document); }
   let address="";
-  check(nation==="BR" || person.address!==undefined,"recipient.foreign_address");
+  // RN DPS_NFS-e 261/E0242 requires endExt for NIF. cNaoNIF does not
+  // universally require it: the optional address group must not be fabricated.
+  check(nation==="BR" || person.kind==="no_nif" || person.address!==undefined,"recipient.foreign_address");
   if (person.address) {
     const a=person.address;
     check(a.country===nation,"recipient.address_country");

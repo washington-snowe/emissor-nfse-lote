@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { normalizeCnpj } from "../companies.ts";
 import { buildDps, fiscalDecimal, validFiscalDate, type DpsInput, type FiscalPerson, type FiscalProfile } from "./dps.ts";
 import type { ParsedShopeeReport } from "../shopee-seller-csv.ts";
+import { fiscalIssueField } from "./review-feedback.ts";
 
 export const MAX_FISCAL_REVIEW_ROWS = 500;
 export type ReviewCandidate = { row: number; storeName: string; referencePeriod: string; amount: string; person: Partial<FiscalPerson>; foreignAmount?: string };
@@ -19,7 +20,7 @@ export type ReviewSnapshot = {
   sourceRows: number; currency: "BRL"; total: string; groups: ReviewGroup[];
 };
 export type ReviewPreview = Omit<ReviewSnapshot, "recipientRoleConfirmed"> & {recipientRoleConfirmed:false};
-export type ReviewIssue = { code: "review_fields" | "row_limit" | "invalid_recipient" | "invalid_fiscal_row" | "source_identity" | "duplicate_source" | "unsupported_amount" | "group_amount"; row?: number };
+export type ReviewIssue = { code: "review_fields" | "row_limit" | "invalid_recipient" | "invalid_fiscal_row" | "source_identity" | "duplicate_source" | "unsupported_amount" | "group_amount"; row?: number; field?: string };
 
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -99,7 +100,7 @@ function buildFiscalReview(report: ParsedShopeeReport, raw: unknown, binding: Re
     const fiscalInput: DpsInput = { issuerCnpj: binding.issuerCnpj, environment: binding.environment??"homologation", dpsNumber: "1",
       emissionTime: `${competence}T12:00:00+00:00`, competenceDate: competence, amount: amount(monetary),
       profile: binding.profile, recipient: person, intermediary, foreignAmount };
-    try { buildDps(fiscalInput); } catch { issues.push({ code: "invalid_fiscal_row", row }); continue; }
+    try { buildDps(fiscalInput); } catch (error) { issues.push({ code: "invalid_fiscal_row", row, field: fiscalIssueField(error) }); continue; }
     const key = input.grouping === "per_row" ? String(row) : digest([person, intermediary ?? null, foreignAmount === undefined ? null : binding.profile.foreignTrade?.currency]);
     const previous = grouped.get(key);
     if (previous) {

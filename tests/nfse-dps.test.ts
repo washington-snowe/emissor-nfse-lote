@@ -120,6 +120,24 @@ test("ME/EPP exige apuração e estimativa; tomador estrangeiro exige endereço 
   assert.equal(buildDps(domestic).xml.includes("<comExt>"), false, "foreign defaults do not add foreign trade to a domestic row");
 });
 
+test("ausência declarada de NIF permite omitir endereço, preservando identificação, comércio exterior e XSD", async () => {
+  for (const environment of ["homologation", "production"] as const) {
+    const input = fixture();
+    input.environment = environment;
+    input.recipient = { kind: "no_nif", document: "0", country: "CN", legalName: "Synthetic foreign recipient" };
+    input.profile.foreignTrade = { mode: "1", relationship: "0", currency: "986", providerIncentive: "01", recipientIncentive: "01", temporaryGoods: "1", mdic: "0" };
+    input.foreignAmount = "11.01";
+    const xml = sign(input).xml;
+    assert.match(xml, /<cNaoNIF>0<\/cNaoNIF>/);
+    assert.equal(xml.includes("<end>"), false, "never fabricate an address to satisfy a form");
+    assert.equal(await validateFiscalSchema(xml, "DPS", environment === "production" ? "production-20260209" : "homologation-20261020"), true);
+    assert.throws(() => buildDps({ ...input, recipient: { ...input.recipient, kind: "foreign", document: "SYNTHETIC-NIF" } }), /foreign_address/);
+    assert.throws(() => buildDps({ ...input, recipient: { ...input.recipient, document: "" } }), /no_nif_reason/);
+    assert.throws(() => buildDps({ ...input, recipient: { ...input.recipient, legalName: "" } }), /recipient.name/);
+    assert.throws(() => buildDps({ ...input, foreignAmount: undefined }), /foreign_amount/);
+  }
+});
+
 test("validação de prévia em lote é limitada e recusa o lote inteiro se um XML falhar", async () => {
   const xml = buildDps(fixture()).xml;
   assert.equal(await validateFiscalDocuments(Array(500).fill(xml), "DPS"), true);

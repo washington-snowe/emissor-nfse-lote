@@ -175,3 +175,24 @@ Ativação administrativa concluída após o usuário publicar os segredos do am
 Bucket `danfse-fonts` criado pela API Storage, **public=false**, limite2.000.000 bytes, MIMEfont/ttf, sem novas políticas de acesso de clientes. Arial Bold/micross enviados aos nomes fixos, baixados novamente e SHA256 conferidos. URLs de download público Supabase recusadas400. O instalador real do projeto foi executado contra esse bucket e passou em perfilnt008/origemsupabase. Na Vercel, somente as variáveis de Production `DANFSE_FONT_PROFILE=nt008` e `DANFSE_FONT_SOURCE=supabase` foram configuradas; demais flags/chaves preservadas. Nova implantação Production criada por gitSource fixado em8c8a366, sem repetir migrações, criar notas, acessar A1 ou enviar e-mail. EstadoREADY, domínio www.rexnotas.com.br atribuído, log do build confirmou literalmente `DANFS-e font profile: nt008`. HTTPS /entrar200, TTFdiretos404, PDF sem sessão307/login. O bucket e as variáveis **já estão ativos**: não pedir ao usuário para refazer a instalação manual ou22. A conferência do PDF da mesma nota deR$5 autorizada em homologação ainda depende da sessão do usuário; não criar outra nota para testar fontes. Isso não comprova emissão fiscal real em produção.
 
 Evidências e ferramentas administrativas locais ficam apenas em `.private/admin-font-*.json` e `.private/admin-font-*.py`/`rex_admin_api.py`, ignoradas pelo Git; arquivos JSON contêm somente IDs/metadados/estados e hashes, nunca tokens. Não publicar a configuração do ambiente Codex novamente nem reaplicar mudanças de ambiente nesta operação. Registro atualizado apenas no workspace, sem push de documentação ou mudança de código da aplicação. Preservar `supabase/cron/invoice-email-worker.sql`, modificação preexistente do usuário.
+
+Atualização de 01/12/2026: revisão rápida do lote passa a exibir todas as linhas
+como detalhes expansíveis, inclusive com prévia incompleta; edição de tomador,
+pendências e entrega ficam vinculadas à linha. A falta de endereço opcional não
+impõe preenchimento fictício. Para exterior, a exceção é `cNaoNIF` com motivo
+explicitamente escolhido; NIF conserva endereço obrigatório conforme RN261 /
+E0242. Evidência em `integrations/nfse/recipient-address.provenance.json` usa o
+anexo oficial já capturado e hash conferido; novo GET da URL antiga retornou404,
+sem substituição inventada da fonte. País/identificação, comércio exterior,
+valores, XSD, consentimento, prontidão, entrega e transmissão única são preservados.
+Não omitir campos exigidos dentro de um endereço informado. Não aplicar a mudança
+a originais assinados nem retransmitir operações incertas. Expansão é estado local,
+e atualizar prévia exige novo consentimento. Detalhes em `docs/revisao-fiscal.md`.
+Validação desta alteração: 221 testes unitários aprovados, oito ignorados por
+suas dependências externas/privadas; integrações sintéticas de revisão rápida e
+nota avulsa aprovadas; suíte de interface do relatório aprovada em desktop/mobile,
+com foco e expansão de campos inválidos conferidos adicionalmente em 1440/390/320.
+Lint dos arquivos alterados, TypeScript e build passaram. O build local usou
+perfil de fontes portable e removeu somente no processo as três NEXT_PUBLIC
+herdadas que a política do projeto proíbe; configuração remota preservada. Nenhuma
+migração, transmissão fiscal, envio de e-mail ou cobrança real foi executada.

@@ -48,7 +48,16 @@ if(parameters.has("production-check")){quickData.production={ready:false};quickD
 if(parameters.has("many-notes")&&quickData.preview){
   const first=quickData.preview.groups[0];
   quickData.preview.groups=Array.from({length:38},(_,i)=>({...first,sourceRows:[i+2],sourceClaims:[i.toString(16).padStart(64,"0")],allocations:[{row:i+2,amount:"1.10"}]}));
+  quickData.candidates=quickData.preview.groups.map((g,i)=>({row:i+2,storeName:`Loja sintética ${i}`,referencePeriod:"2026-10",amount:g.amount,person:g.recipient}));
   quickData.preview.sourceRows=38;quickData.preview.total="41.80";
+}
+if(parameters.has("foreign-address")){
+  quickData.input.recipientChoice="reported_sellers";
+  quickData.candidates=quickData.candidates.map((c,i)=>({...c,foreignAmount:i===0?c.amount:undefined,person:i===0?{kind:parameters.has("nif-required")?"foreign" as const:"no_nif" as const,document:parameters.has("nif-required")?"SYNTHETIC-NIF":"0",country:"CN",legalName:"Tomador sintético exterior"}:c.person}));
+  quickData.input.recipients=quickData.candidates.map(c=>({row:c.row,person:c.person as import("../../src/lib/nfse/dps").FiscalPerson,foreignAmount:c.foreignAmount}));
+  quickData.currency="986";
+  if(quickData.preview){quickData.preview.recipientChoice="reported_sellers";quickData.preview.groups=quickData.preview.groups.map((g,i)=>({...g,recipient:quickData.input.recipients[i].person!,foreignAmount:quickData.candidates[i].foreignAmount}));}
+  if(parameters.has("nif-required")){quickData.preview=undefined;quickData.digest=undefined;quickData.issues=[{row:2,code:"invalid_fiscal_row",field:"recipient.foreign_address"}];quickData.error="Confira os dados da linha 2.";}
 }
 if(parameters.has("email-mode"))quickData.emailDelivery={enabled:true,testOnly:true,routes:[2,3,4,5].map(row=>({email:`seller-${row}@example.com`,name:`Vendedor sintético ${row}`}))};
 if(parameters.has("transmission-off"))quickData.transmissionEnabled=false;

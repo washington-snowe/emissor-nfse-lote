@@ -153,10 +153,11 @@ try {
   for(const width of [1440,768,390]){
     await page.setViewportSize({width,height:844});await page.goto(`${origin}/?screen=quick&production=1`);
     const consent=page.getByRole('checkbox',{name:/Revisei os valores/}),submit=page.getByRole('button',{name:'Confirmar e emitir em produção'});
-    assert.ok((await page.locator('.quick-review-dialog .report-table th').first().boundingBox()).height <= 64,'source header must remain readable on mobile');
+    assert.equal(await page.locator('.quick-review-dialog .review-note-row').count(),4,'all source rows remain visible as expandable summaries');
+    await page.locator('.review-note-row > summary').first().click();
     assert.ok(await submit.isDisabled());assert.ok((await consent.locator('..').innerText()).includes('emissão em produção'));
     assert.ok((await consent.locator('..').innerText()).includes('DANFS-e aos e-mails exibidos'));
-    assert.ok(await page.getByText('Envio ao vendedor: seller-2@example.com',{exact:true}).isVisible());
+    await page.getByText('Envio ao vendedor: seller-2@example.com',{exact:true}).waitFor({state:'visible'});
     assert.equal(await page.getByRole('link',{name:'Emitir avulsa',exact:true}).count(),0);
     await consent.check();await submit.click();await page.getByRole('alert').filter({hasText:'Falha sintética'}).waitFor();
     assert.equal(await page.evaluate(()=>window.workflowUiTest.submittedEnvironment),'production');assert.equal(await page.evaluate(()=>window.workflowUiTest.emailOptIn),'on');
@@ -286,8 +287,8 @@ try {
     const modal=page.getByRole('dialog',{name:'Revise e emita seu lote.',exact:true});
     await modal.waitFor();
     assert.equal(await modal.evaluate(element=>element.matches(':modal')),true,'review must use a real modal with an inert background');
-    assert.equal(await page.locator('.report-table').count(),1,'only one invoice list must exist');
-    assert.equal(await modal.locator('tbody tr').count(),38);
+    assert.equal(await modal.locator('.review-note-list').count(),1,'only one review list must exist');
+    assert.equal(await modal.locator('.review-note-row').count(),38);
     assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'quick-review-title');
     const bounds=await modal.boundingBox();assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.x+bounds.width<=width&&bounds.y+bounds.height<=(width<640?640:900)+1,`Modal bounds ${width}`);
@@ -310,12 +311,52 @@ try {
     await page.waitForFunction(()=>document.body.style.overflow!=='hidden');
     assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
     assert.equal(await page.getByRole('button',{name:'Revisar notas',exact:true}).evaluate(element=>document.activeElement===element),true,'closing restores focus to the review button');
-    assert.equal(await page.locator('.report-table:visible').count(),0,'closed review leaves no second list on the page');
+    assert.equal(await page.locator('.review-note-list:visible').count(),0,'closed review leaves no second list on the page');
     await page.getByRole('button',{name:'Revisar notas',exact:true}).click();await modal.waitFor();
     assert.equal(await modal.getByRole('checkbox',{name:/Revisei os valores/}).isChecked(),false,'reopening never reuses review consent');
     await modal.getByRole('button',{name:'Fechar revisão',exact:true}).click();await modal.waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0,'opening, scrolling and closing cannot queue invoices');
     console.log(`Review popup ${width}px: one list of 38 notes, internal scrolling, fixed confirmation, trapped/restored focus, close/reopen clears consent, no invoice queued`);
+  }
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${origin}/?screen=quick&foreign-address=1`);
+    const row = page.locator('.review-note-row[data-row="2"]');
+    await row.locator('summary').click();
+    const consent = page.getByRole('checkbox', { name: /Revisei os valores/ });
+    const confirm = page.getByRole('button', { name: 'Confirmar e emitir em homologação', exact: true });
+    assert.equal(await row.getByRole('checkbox', { name: 'Informar endereço no exterior', exact: true }).isChecked(), false);
+    assert.equal(await row.locator('[name="row-2.address.postalCode"]').count(), 0);
+    await consent.check();assert.equal(await confirm.isEnabled(), true, 'permitted absence must not block a valid preview');
+    const address = row.getByRole('checkbox', { name: 'Informar endereço no exterior', exact: true });
+    await address.check();await row.locator('[name="row-2.address.street"]').fill('Endereço parcial sintético');
+    await address.uncheck();assert.equal(await consent.isChecked(), false, 'edits invalidate consent');
+    await page.getByRole('button', { name: 'Atualizar prévia', exact: true }).click();
+    await page.waitForFunction(() => Boolean(window.workflowUiTest.reviewJson));
+    await page.waitForFunction(() => !document.querySelector('#quick-review-hint')?.textContent.includes('Conferindo a prévia'));
+    const input = JSON.parse(await page.evaluate(() => window.workflowUiTest.reviewJson));
+    assert.equal(input.recipients.length, 4, 'no source row may disappear');
+    assert.equal(input.recipients[0].person.address, undefined, 'an explicitly omitted optional address is not fabricated');
+    assert.equal(input.recipients[0].person.kind, 'no_nif');assert.equal(input.recipients[0].foreignAmount, '1.10');
+    assert.equal(await consent.isChecked(), false);await consent.check();assert.ok(await confirm.isEnabled());
+    assert.equal(await page.evaluate(() => window.workflowUiTest.calls), 0, 'refreshing the preview must not send notes');
+    await page.goto(`${origin}/?screen=quick&foreign-address=1&nif-required=1`);
+    assert.equal(await page.locator('.review-note-row').count(), 4, 'even a blocked preview keeps every line visible');
+    const blocked = page.locator('.review-note-row[data-row="2"]');
+    assert.match(await blocked.locator('summary').innerText(), /Precisa revisar/);
+    await blocked.locator('summary').click();
+    await blocked.getByRole('alert').waitFor({ state: 'visible' });
+    assert.ok(await blocked.getByRole('checkbox', { name: 'Informar endereço no exterior', exact: true }).isDisabled());
+    await page.getByRole('checkbox', { name: /Revisei os valores/ }).check();
+    assert.ok(await page.getByRole('button', { name: 'Confirmar e emitir em homologação', exact: true }).isDisabled());
+    await blocked.locator('summary').click();
+    await page.getByRole('button', { name: 'Atualizar prévia', exact: true }).click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'row-2.address.postalCode');
+    assert.equal(await blocked.evaluate(el => el.open), true, 'native validation reveals the invalid collapsed address');
+    assert.equal(await page.evaluate(() => window.workflowUiTest.reviewJson), undefined, 'required fiscal data cannot be bypassed');
+    assert.ok(await page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth));
+    await page.screenshot({ path: path.join(root, `shots/reports/review-lines-${width}.png`), fullPage: true });
+    console.log(`Review rows ${width}px: optional address allowed, all lines preserved, stale consent cleared, NIF requirement explained and enforced`);
   }
   for(const width of [1440,390,320]){
     await page.setViewportSize({width,height:640});await page.goto(`${origin}/?screen=quick&email-mode=1`);
@@ -353,13 +394,13 @@ try {
     await page.getByRole("heading",{name:"Revise e emita seu lote.",exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
     assert.equal(await submit.isDisabled(),true);assert.equal(await consent.isChecked(),false);
-    assert.equal(await page.locator('.quick-review .report-table tbody tr').count(),4);
+    assert.equal(await page.locator('.quick-review .review-note-row').count(),4);
     assert.equal(await page.locator('[name="commissionType"]').inputValue(),"Comissões sintéticas Shopee");
     assert.equal(await page.locator('[name="competenceDate"]').inputValue(),"2026-10-31");
     assert.equal(await page.locator('[name="evidenceReference"]').inputValue(),"Modelo sintético para teste");
     assert.equal(await page.locator('#review-recipient').inputValue(),"single_recipient");
     assert.equal(await page.locator('#review-grouping').inputValue(),"per_row");
-    if(width<=600)assert.ok(await page.locator('.quick-review .report-table-scroll').evaluate(element=>element.scrollWidth<=element.clientWidth),"mobile review must expose values without horizontal scrolling");
+    if(width<=600)assert.ok(await page.locator('.quick-review .review-note-list').evaluate(element=>element.scrollWidth<=element.clientWidth),"mobile review must expose values without horizontal scrolling");
     await page.screenshot({path:path.join(root,`shots/reports/quick-review-${width}.png`),fullPage:true});
     await consent.check();await submit.click();
     await page.getByRole("alert").filter({hasText:"Falha sintética preserva"}).waitFor();

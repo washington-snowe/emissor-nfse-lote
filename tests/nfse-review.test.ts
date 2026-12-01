@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { parseShopeeSellerCsv } from "../src/lib/shopee-seller-csv.ts";
-import { prepareFiscalReview, reviewCandidates, canonicalReviewJson, readReviewSnapshot } from "../src/lib/nfse/review.ts";
+import { prepareFiscalReview, previewFiscalReview, reviewCandidates, canonicalReviewJson, readReviewSnapshot } from "../src/lib/nfse/review.ts";
+import { fiscalIssueField, reviewIssueMessage } from "../src/lib/nfse/review-feedback.ts";
 import type { FiscalProfile } from "../src/lib/nfse/dps.ts";
 
 const profile: FiscalProfile = { issuerMunicipality: "3550308", series: "1", simplesOption: "2", specialRegime: "0", serviceMunicipality: "3550308",
@@ -18,6 +19,26 @@ async function reportFixture() {
 const input = () => ({ competenceDate: "2026-10-31", commissionType: "Synthetic commission", evidenceReference: "Synthetic accounting reference",
   recipientChoice: "reported_sellers", confirmRecipientRole: true, grouping: "per_row", recipients: [] as Record<string, unknown>[] });
 const foreignAddress = { country: "CN", postalCode: "000000", city: "Synthetic city", province: "Synthetic province", street: "Synthetic street", number: "1", district: "Synthetic district" };
+
+test("revisão aceita endereço ausente permitido, mantém todas as linhas e explica NIF incompleto sem expor exceções", async () => {
+  const report = await reportFixture();
+  const candidates = reviewCandidates(report);
+  const request = { ...input(), recipientChoice: "single_recipient", commonRecipient: { kind: "no_nif", document: "0", country: "CN", legalName: "Synthetic foreign recipient" },
+    recipients: candidates.map(candidate => ({ row: candidate.row, foreignAmount: candidate.amount })) };
+  const result = previewFiscalReview(report, request, binding);
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.snapshot?.groups.length, 4);
+  assert.equal(result.snapshot?.total, "11.00");
+  assert.ok(result.snapshot?.groups.every(group => !group.recipient.address));
+  assert.equal(result.snapshot?.recipientRoleConfirmed, false);
+  const invalid = prepareFiscalReview(report, { ...request, commonRecipient: { ...request.commonRecipient, kind: "foreign", document: "SYNTHETIC-NIF" } }, binding);
+  assert.equal(invalid.snapshot, undefined);
+  assert.equal(invalid.issues.length, 4);
+  assert.ok(invalid.issues.every(issue => issue.field === "recipient.foreign_address"));
+  assert.match(reviewIssueMessage(invalid.issues[0]), /NIF.*endereço/);
+  assert.equal(fiscalIssueField(new Error("upstream secret or arbitrary text")), undefined);
+  assert.equal(fiscalIssueField(new Error("Invalid fiscal field: token.private")), undefined);
+});
 
 test("relatório nunca determina tomador/competência e revisão impede itens externos sem dados próprios", async () => {
   const report = await reportFixture();
