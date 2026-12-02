@@ -4,7 +4,8 @@ import Link from "next/link";
 import {notFound} from "next/navigation";
 import { ReportPreview } from "@/components/report-preview";
 import { WorkspaceShell } from "@/components/workspace";
-import { requireWorkspace } from "@/lib/tenancy-server";
+import { getOwnedReviewReport } from "@/lib/report-review-data";
+import { Suspense } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWorkspaceData } from "@/lib/workspace-data";
 import { saveReport } from "./actions";
@@ -22,10 +23,9 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
   let reportCompany:string|undefined;
   if (relatorio) {
     if (!/^[0-9a-f-]{36}$/i.test(relatorio)) notFound();
-    const { client, context } = await requireWorkspace();
-    const report = await client.from("report_imports").select("company_id").eq("id", relatorio).eq("tenant_id", context.tenantId).maybeSingle();
-    if (report.error || !report.data) notFound();
-    reportCompany = report.data.company_id;
+    const report = await getOwnedReviewReport(relatorio);
+    if (!report) notFound();
+    reportCompany = report.company_id;
   }
   const [{ companies, selected: defaultCompany }, capabilities] = await Promise.all([workspace, capabilitiesRequest]);
   const selected = reportCompany ? (await getWorkspaceData(reportCompany)).selected : defaultCompany;
@@ -36,7 +36,7 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
         actions={<Link href={relatorio ? `/painel/importacoes?empresa=${selected?.id ?? ""}` : selected ? `/painel/importacoes/historico?empresa=${selected.id}` : "/painel/importacoes/historico"} className="btn btn--secondary">
           {relatorio ? "Importar outro relatório" : "Importações salvas"}
         </Link>} />
-      {relatorio ? <ImportedReportReview id={relatorio} /> :<ReportPreview key={selected?.id} automaticUpload initialCompanyId={selected?.id} companies={companies} saveAction={capabilities?.data?.imports === true ? saveReport : undefined} />}
+      {relatorio ? <Suspense fallback={<div className="skeleton workspace-loading-surface" role="status" aria-label="Carregando revisão" />}><ImportedReportReview id={relatorio} /></Suspense> :<ReportPreview key={selected?.id} automaticUpload initialCompanyId={selected?.id} companies={companies} saveAction={capabilities?.data?.imports === true ? saveReport : undefined} />}
     </div>
   </WorkspaceShell>;
 }

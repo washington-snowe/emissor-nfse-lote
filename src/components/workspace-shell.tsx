@@ -65,7 +65,8 @@ function toggleSidebar() {
   sidebarListeners.forEach(listener => listener());
 }
 
-export function WorkspaceShell({ email, name, active = "overview", companies = [], companyId, canAdmin = false, support, children, onNavigate }: {
+export function WorkspaceShell({ email, name, active = "overview", companies = [], companyId, canAdmin = false, support, children, onNavigate, onPrefetch }: {
+  onPrefetch?: (href: string) => void;
   onNavigate?: (event: { preventDefault: () => void }, href: string) => void;
   canAdmin?: boolean; email?: string; name?: string; active?: WorkspaceArea; companies?: NavigationCompany[]; companyId?: string;
   support?: { href: string; label: string }; children: React.ReactNode;
@@ -79,7 +80,9 @@ export function WorkspaceShell({ email, name, active = "overview", companies = [
   const displayName = name || email?.split("@")[0] || "Minha conta";
   const navigate = (area: WorkspaceArea, label: string, Icon: typeof House) => {
     const current = active === area || (active === "emailTest" && area === "invoices");
-    return <Link key={area} href={workspaceDestination(area, selected?.id)} prefetch={area === "overview" || area === "invoices" ? null : false}
+    return <Link key={area} href={workspaceDestination(area, selected?.id)} prefetch={false}
+      onPointerEnter={event => { if (!current && event.pointerType !== "touch" && ["overview", "invoices", "imports", "history", "profile", "login"].includes(area)) onPrefetch?.(workspaceDestination(area, selected?.id)); }}
+      onFocus={() => { if (!current && ["overview", "invoices", "imports", "history", "profile", "login"].includes(area)) onPrefetch?.(workspaceDestination(area, selected?.id)); }}
       onNavigate={event => onNavigate?.(event, workspaceDestination(area, selected?.id))}
       className={`workspace-nav-link${current ? " is-current" : ""}`} aria-current={current ? "page" : undefined}>
       <Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>

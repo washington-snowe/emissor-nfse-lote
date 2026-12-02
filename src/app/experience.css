@@ -756,17 +756,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--action); }
 /* A stable hit area, with the label and progress sharing the same center. */
 .action-label { position: relative; display: inline-grid; place-items: center; min-height: 22px; }
 .action-label > .action-label-idle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.action-label > .action-label-progress { display: grid; place-items: center; opacity: 0; scale: .7; pointer-events: none; }
-.action-label[data-pending="true"] > .action-label-idle { opacity: 0; scale: .92; filter: blur(2px); }
-.action-label[data-pending="true"] > .action-label-progress { opacity: 1; scale: 1; }
+.action-label > .action-label-progress { display: grid; place-items: center; opacity: 0; pointer-events: none; }
+.action-label[data-pending="true"] > .action-label-idle { opacity: 0; }
+.action-label[data-pending="true"] > .action-label-progress { opacity: 1; }
 .action-spinner { width: 21px; height: 21px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
-.btn.btn:has(.action-label[data-pending="true"]) { opacity: 1; cursor: wait; color: #f1f1f1; background: #121212; border-color: #121212; scale: 1; clip-path: inset(calc(50% - 22px) calc(50% - 22px) round 22px); }
+.btn.btn:has(.action-label[data-pending="true"]) { opacity: 1; cursor: wait; scale: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .btn.btn, .icon-button.icon-button, .quick-review-close.quick-review-close {
-    transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out, box-shadow 200ms ease-out, scale 180ms cubic-bezier(.2,.7,.2,1), clip-path 240ms cubic-bezier(.2,.7,.2,1);
-    clip-path: inset(-8px -8px round 16px);
+    transition: background-color 200ms ease-out, color 200ms ease-out, border-color 200ms ease-out, box-shadow 200ms ease-out, scale 180ms cubic-bezier(.2,.7,.2,1);
   }
-  .action-label > span:not(.sr-only) { transition: opacity 180ms ease-out, scale 220ms ease-out, filter 180ms ease-out; }
+  .action-label > span:not(.sr-only) { transition: opacity 120ms ease-out; }
   .action-label[data-pending="true"] .action-spinner { animation: action-spin 800ms linear infinite; }
   .btn.btn:not(:disabled,[aria-disabled="true"]):active,
   .icon-button.icon-button:not(:disabled):active, .quick-review-close.quick-review-close:not(:disabled):active { scale: .97; transition-duration: 100ms; }

@@ -15,12 +15,14 @@ export const maxDuration = 60;
 export default async function Batch({ params }: { params: Promise<{ id: string }> }) {
   const { client, context } = await requireWorkspace(); const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const batch = await client.from("fiscal_batches").select("id,origin,company_id,environment").eq("id", id).eq("tenant_id", context.tenantId).maybeSingle();
+  const [batch, list, diagnostics] = await Promise.all([
+    client.from("fiscal_batches").select("id,origin,company_id,environment").eq("id", id).eq("tenant_id", context.tenantId).maybeSingle(),
+    client.rpc("list_fiscal_operations", { p_batch: id, p_limit: 500 }),
+    client.rpc("fiscal_diagnostics_ready"),
+  ]);
   if (batch.error || !batch.data) notFound();
-  const list = await client.rpc("list_fiscal_operations", { p_batch: batch.data.id, p_limit: 500 });
   if (list.error) throw new Error("Fiscal batch unavailable");
   const operations = await attachEmailStatuses(client,context.tenantId,(list.data ?? []) as OperationDisplay[]);
-  const diagnostics=await client.rpc("fiscal_diagnostics_ready");
   return <WorkspaceShell email={context.user.email} active="invoices" companyId={batch.data.company_id}><div className="dashboard-content company-page"><PageHeader title={batch.data.origin === "standalone" ? "Nota avulsa" : "Lote de notas"}
       description={`${operations.length} ${operations.length === 1 ? "nota" : "notas"} · ${batch.data.environment === "production" ? "Produção" : "Homologação"}`}
       back={{ href: `/painel/notas?empresa=${batch.data.company_id}`, label: "Notas" }} />

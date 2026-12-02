@@ -7,10 +7,10 @@ export function FiscalRefresh({ waiting }: { waiting: boolean }) {
   const navigationPending = useWorkspaceNavigationPending();
   const router = useRouter(), [pending, start] = useTransition(), [round, setRound] = useState(0);
   useEffect(() => {
-    if (!waiting || round >= 8) return;
-    const timer = setTimeout(() => { if (document.visibilityState === "visible" && !navigationPending?.current) { router.refresh(); setRound(value => value + 1); } }, 8000);
+    if (!waiting || pending || round >= 8) return;
+    const timer = setTimeout(() => { if (document.visibilityState === "visible" && !navigationPending?.current) { start(() => { router.refresh(); setRound(value => value + 1); }); } }, 8000);
     return () => clearTimeout(timer);
-  }, [waiting, round, router, navigationPending]);
+  }, [waiting, pending, round, router, navigationPending]);
   return <button className="btn btn--secondary" disabled={pending} aria-busy={pending} type="button" onClick={() => start(() => { setRound(0); router.refresh(); })}>
     <ActionLabel pending={pending} idle="Atualizar histórico" busy="Atualizando…" />
   </button>;

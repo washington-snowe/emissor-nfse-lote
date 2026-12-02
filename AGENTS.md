@@ -220,3 +220,20 @@ ignorados, integrações de revisão rápida e avulsa, suíte PostgreSQL complet
 com concorrência/recuperação e 27 asserções novas, UI desktop/mobile (até320px),
 TypeScript, lint dos arquivos alterados e build aprovados. Nenhum teste operou
 notas, e-mails ou cobranças reais. Cron preexistente do usuário preservado.
+
+
+Desempenho — 02/12/2026: a fila passa a solicitar concorrência fiscal limitada a
+**duas operações**, até oito por execução, com capacidades/contratos públicos
+compartilhados apenas na invocação. Não compartilhar A1, chaves, leases ou provas
+entre notas. Cada onda só reserva os slots que inicia e exige35s restantes;
+trabalho45s, continuação até55s, rota60s. POST `/api/jobs` responde202 antes do
+import dinâmico dos processadores. Continuação é uma chamada autenticada após
+trabalho positivo, sem quatro probes por nota; execução vazia encerra a cadeia.
+O contador de500 invocações é preservado. Prova, numeração, perfil, consentimento,
+XSD, intenção única e recibo seguem individuais. Prontidão é relida após mudança
+de perfil na revisão. Cache de relatório é somente React.cache por requisição
+validada; não adotar cache global de dados de clientes. Navegação aquece destinos
+somente de leitura por intenção, com limite/TTL locais. Botões trocam texto por
+spinner, mantendo caixa e raio. `docs/desempenho-fila-painel.md` descreve limites e
+validação sintética; não afirmar aceleração percentual real da SEFIN a partir
+do benchmark local. Nenhuma migração ou transmissão real foi usada para testar.

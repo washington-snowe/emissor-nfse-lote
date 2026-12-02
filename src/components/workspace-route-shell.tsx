@@ -29,9 +29,24 @@ export function WorkspaceRouteShell(props: ComponentProps<typeof WorkspaceShell>
   const router = useRouter();
   const [navigating, startNavigation] = useTransition();
   const navigationPending = useRef(false);
+  const prefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefetched = useRef(new Map<string,number>());
+  useEffect(() => () => { if(prefetchTimer.current)clearTimeout(prefetchTimer.current); }, []);
+  const onPrefetch = useCallback((href: string) => {
+    if(prefetchTimer.current)clearTimeout(prefetchTimer.current);
+    for(const [key,at] of prefetched.current)if(Date.now()-at>30_000)prefetched.current.delete(key);
+    if(prefetched.current.has(href)||prefetched.current.size>=8)return;
+    // Warm only a deliberate hover/focus on read-only destinations, rather than
+    // fetch every account page on mount. No database preference writes.
+    prefetchTimer.current=setTimeout(()=>{
+      if(navigationPending.current)return;
+      prefetched.current.set(href,Date.now());router.prefetch(href);
+    },100);
+  },[router]);
   useEffect(() => { navigationPending.current = navigating; }, [navigating]);
   const onNavigate = useCallback((event: { preventDefault: () => void }, href: string) => {
     event.preventDefault();
+    if(prefetchTimer.current)clearTimeout(prefetchTimer.current);
     navigationPending.current = true;
     startNavigation(() => router.push(href));
   }, [router]);
@@ -46,7 +61,7 @@ export function WorkspaceRouteShell(props: ComponentProps<typeof WorkspaceShell>
   const current = page?.route === route ? page : null;
   const companyPath = path.match(/^\/painel\/empresas\/([0-9a-f-]{36})(?:\/|$)/i)?.[1];
   return <WorkspaceNavigationPending value={navigationPending}><WorkspacePageContext value={update}>
-    <WorkspaceShell {...props} onNavigate={onNavigate} active={current?.active ?? routeArea(path, query.get("secao"))}
+    <WorkspaceShell {...props} onNavigate={onNavigate} onPrefetch={onPrefetch} active={current?.active ?? routeArea(path, query.get("secao"))}
       companyId={current?.companyId ?? companyPath ?? query.get("empresa") ?? props.companyId} />
   </WorkspacePageContext></WorkspaceNavigationPending>;
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import shopee from "../../integrations/marketplaces/shopee-recipient.json";
+import {getOwnedReviewReport} from "@/lib/report-review-data";
 import {requireWorkspace} from "@/lib/tenancy-server";
 import {ensureAutomaticFiscalSetup} from "@/lib/automatic-fiscal-setup";
 import {validatePersistedReport} from "@/lib/persisted-report";
@@ -17,29 +18,37 @@ import {selectedFiscalEnvironment,fiscalEnvironmentEnabled} from '@/lib/nfse/env
 export async function loadQuickReportReview(importId:string,input?:QuickReviewInput,repairValidity=true) {
   const {client,context}=await requireWorkspace();
   if(!/^[0-9a-f-]{36}$/i.test(importId))return null;
-  const result=await client.from("report_imports").select("id,company_id,file_sha256,parsed_payload,status").eq("id",importId).eq("tenant_id",context.tenantId).maybeSingle();
-  if(result.error||!result.data||result.data.status!=="parsed")return null;
-  const report=validatePersistedReport(result.data.parsed_payload,result.data.file_sha256);
+  const reportRow=await getOwnedReviewReport(importId);
+  if(!reportRow||reportRow.status!=="parsed")return null;
+  const report=validatePersistedReport(reportRow.parsed_payload,reportRow.file_sha256);
   if(!report)return null;
-  await ensureAutomaticFiscalSetup(result.data.company_id).catch(()=>undefined);
-  const profileQuery=()=>client.from("company_fiscal_profiles").select("id,version,configuration,configuration_sha256,valid_from,evidence_reference,created_at").eq("company_id",result.data!.company_id).eq("tenant_id",context.tenantId).order("version",{ascending:false}).limit(1).maybeSingle();
-  const [company,initialProfile,review]=await Promise.all([
-    client.from("companies").select("id,cnpj,tax_regime,address,opened_on").eq("id",result.data.company_id).eq("tenant_id",context.tenantId).maybeSingle(),
+  const profileQuery=()=>client.from("company_fiscal_profiles").select("id,version,configuration,configuration_sha256,valid_from,evidence_reference,created_at").eq("company_id",reportRow.company_id).eq("tenant_id",context.tenantId).order("version",{ascending:false}).limit(1).maybeSingle();
+  const environment=selectedFiscalEnvironment(process.env);
+  const [company,initialProfile,review,selection,initialProduction]=await Promise.all([
+    client.from("companies").select("id,legal_name,cnpj,tax_regime,address,opened_on").eq("id",reportRow.company_id).eq("tenant_id",context.tenantId).maybeSingle(),
     profileQuery(),
     client.from("report_reviews").select("id,profile_id,version,snapshot,snapshot_sha256").eq("import_id",importId).eq("tenant_id",context.tenantId).order("version",{ascending:false}).limit(1).maybeSingle(),
+    client.rpc("report_emission_context", { p_import: importId, p_environment: environment }),
+    environment==='production'?client.rpc('production_report_status',{p_company:reportRow.company_id}):Promise.resolve(null),
   ]);
-  if(company.error||!company.data||initialProfile.error||!initialProfile.data||review.error)return null;
-  let current=initialProfile.data;
-  const previous=review.data&&review.data.profile_id===current.id ? readReviewSnapshot(review.data.snapshot,importId,result.data.file_sha256)??undefined:undefined;
+  if(company.error||!company.data||initialProfile.error||review.error)return null;
+  let current=initialProfile.data,production=initialProduction;
+  let profileChanged=false;
+  if(!current){
+    await ensureAutomaticFiscalSetup(reportRow.company_id).catch(()=>undefined);
+    const initialized=await profileQuery();
+    if(initialized.error||!initialized.data)return null;
+    current=initialized.data;profileChanged=true;
+  }
+  const previous=review.data&&review.data.profile_id===current.id ? readReviewSnapshot(review.data.snapshot,importId,reportRow.file_sha256)??undefined:undefined;
   const fields=input??quickReviewDefaults(report,cleanFiscalPerson(shopee.recipient),previous);
   if(repairValidity&&await repairInitialMeiValidity(company.data,current,fields.competenceDate)){
-    const updated=await profileQuery();if(updated.error||!updated.data)return null;current=updated.data;
+    const updated=await profileQuery();if(updated.error||!updated.data)return null;current=updated.data;profileChanged=true;
   }
   const profile=parseFiscalProfile(current.configuration,company.data.cnpj,company.data.tax_regime);
   if(!profile)return null;
-  const environment=selectedFiscalEnvironment(process.env);
+  if(profileChanged&&environment==='production')production=await client.rpc('production_report_status',{p_company:company.data.id});
   const binding={environment,companyId:company.data.id,issuerCnpj:company.data.cnpj,importId,profileId:current.id,profileSha256:current.configuration_sha256,profileVersion:current.version,profile};
-  const selection = await client.rpc("report_emission_context", { p_import: importId, p_environment: environment });
   const partialAvailable = !selection.error && selection.data?.available === true;
   const preparedRows = new Set<number>(partialAvailable && Array.isArray(selection.data.preparedRows) ? selection.data.preparedRows.filter((row: unknown): row is number => Number.isSafeInteger(row)) : []);
   const email = emailConfig(process.env);
@@ -63,7 +72,6 @@ export async function loadQuickReportReview(importId:string,input?:QuickReviewIn
     return {...candidate,person:override?.person??candidate.person,foreignAmount:override?.foreignAmount??candidate.foreignAmount};
   });
   const routes=generated.snapshot?.groups.map(group=>sellerEmailRoute(report,group))??[];
-  const production=environment==='production'?await client.rpc('production_report_status',{p_company:company.data.id}):null;
   const productionReady=!production?.error&&production?.data?.ready===true&&production?.data?.danfseSource==='local_nt008';
   const deliveryError=environment==='production'&&(!email.enabled||routes.some(route=>!route.email))?'Confira a configuração de e-mail e o endereço de cada vendedor antes da emissão real.':undefined;
   const data:QuickReviewData={importId,companyId:company.data.id,input:fields,candidates,preview:generated.snapshot,digest:!error&&!deliveryError&&generated.snapshot&&(environment==='homologation'||productionReady)?quickReviewDigest(generated.snapshot,environment):undefined,

@@ -23,6 +23,7 @@ try {
     "@/app/painel/conta/actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/conta/assinatura/actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/certificados/actions": path.join(root, "tests/ui/workflow-actions.ts"),
+    "@/app/painel/importacoes/actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/importacoes/review-actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/importacoes/production-actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/importacoes/quick-actions": path.join(root, "tests/ui/workflow-actions.ts"),
@@ -69,7 +70,7 @@ try {
     }
     for(const name of ['Início','Notas','Notas em lote','Importações salvas','Cadastro','Serviço','Avançado','Certificado','Perfil','Login','Assinatura','Indicações']) await nav.getByRole('link',{name,exact:true}).waitFor();
     assert.equal(await nav.getByRole('link',{name:'API',exact:true}).count(),0);
-    assert.equal(await nav.getByRole('link',{name:'Nota avulsa',exact:true}).count(),0);
+    assert.equal(await nav.getByRole('link',{name:'Nota avulsa',exact:true}).count(),1);
     if (width <= 900) {
       assert.equal(await nav.evaluate(dialog => dialog.open), true);
       await page.keyboard.press("Escape");
