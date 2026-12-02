@@ -4,11 +4,12 @@ import {requireWorkspace} from "@/lib/tenancy-server";
 import {ensureAutomaticFiscalSetup} from "@/lib/automatic-fiscal-setup";
 import {validatePersistedReport} from "@/lib/persisted-report";
 import {parseFiscalProfile} from "@/lib/nfse/profile";
-import {previewFiscalReview,readReviewSnapshot,reviewCandidates,cleanFiscalPerson} from "@/lib/nfse/review";
+import {previewReadyFiscalReview,readReviewSnapshot,reviewCandidates,cleanFiscalPerson,type ReviewIssue} from "@/lib/nfse/review";
 import {quickReviewDefaults,quickReviewDigest,type QuickReviewInput,type QuickReviewData} from "@/lib/nfse/quick-review";
 import {repairInitialMeiValidity} from "@/lib/profile-validity-server";
 import {canExtendProfileValidity} from "@/lib/nfse/profile-validity";
 import {todayInBrazil} from "@/lib/nfse/standalone";
+import {reviewIssueMessage} from "@/lib/nfse/review-feedback";
 import {sellerEmailRoute} from "@/lib/email/routing";
 import {emailConfig} from "@/lib/email/config";
 import {selectedFiscalEnvironment,fiscalEnvironmentEnabled} from '@/lib/nfse/environment';
@@ -38,25 +39,37 @@ export async function loadQuickReportReview(importId:string,input?:QuickReviewIn
   if(!profile)return null;
   const environment=selectedFiscalEnvironment(process.env);
   const binding={environment,companyId:company.data.id,issuerCnpj:company.data.cnpj,importId,profileId:current.id,profileSha256:current.configuration_sha256,profileVersion:current.version,profile};
-  const generated=previewFiscalReview(report,fields,binding);
+  const selection = await client.rpc("report_emission_context", { p_import: importId, p_environment: environment });
+  const partialAvailable = !selection.error && selection.data?.available === true;
+  const preparedRows = new Set<number>(partialAvailable && Array.isArray(selection.data.preparedRows) ? selection.data.preparedRows.filter((row: unknown): row is number => Number.isSafeInteger(row)) : []);
+  const email = emailConfig(process.env);
+  const blockedRows = new Map<number, ReviewIssue>();
+  let generated = previewReadyFiscalReview(report,fields,binding,preparedRows);
+  if (environment === "production" && email.enabled && generated.snapshot) {
+    for (const group of generated.snapshot.groups) if (!sellerEmailRoute(report, group).email) {
+      for (const row of group.sourceRows) blockedRows.set(row, { code: "invalid_delivery", row });
+    }
+    if (blockedRows.size) generated = previewReadyFiscalReview(report,fields,binding,preparedRows,blockedRows);
+  }
   const dateBlocked=Boolean(generated.snapshot&&generated.snapshot.competenceDate<current.valid_from);
   const displayDate=(value:string)=>value.split("-").reverse().join("/");
   const error=dateBlocked ? `O lote usa a competência ${displayDate(fields.competenceDate)}, mas o perfil está configurado a partir de ${displayDate(current.valid_from)}. Ajuste a vigência do perfil se os mesmos parâmetros já se aplicavam nessa competência.` :
     generated.issues.some(issue=>issue.code==="row_limit") ? "O relatório está salvo, mas a revisão fiscal atende até 500 linhas. Nenhuma linha foi descartada." :
-    generated.issues.length ? "Há dados que precisam de ajuste antes de emitir. Nenhuma linha ou valor foi descartado." : undefined;
+    generated.snapshot?.selectionVersion && !partialAvailable ? "A emissão parcial está aguardando a atualização do banco. As linhas permanecem salvas." :
+    !generated.snapshot && preparedRows.size === report.review.rows.length ? "Todas as linhas deste relatório já possuem notas preparadas. Acompanhe o resultado em Notas." :
+    !generated.snapshot && generated.issues.length ? `Nenhuma nota está pronta. ${reviewIssueMessage(generated.issues[0])}${generated.issues[0].row ? ` Linha ${generated.issues[0].row}.` : ""}` : undefined;
   const candidates=reviewCandidates(report,previous).map(candidate=>{
     const override=fields.recipients.find(row=>row.row===candidate.row);
     return {...candidate,person:override?.person??candidate.person,foreignAmount:override?.foreignAmount??candidate.foreignAmount};
   });
-  const email=emailConfig(process.env);
   const routes=generated.snapshot?.groups.map(group=>sellerEmailRoute(report,group))??[];
   const production=environment==='production'?await client.rpc('production_report_status',{p_company:company.data.id}):null;
   const productionReady=!production?.error&&production?.data?.ready===true&&production?.data?.danfseSource==='local_nt008';
   const deliveryError=environment==='production'&&(!email.enabled||routes.some(route=>!route.email))?'Confira a configuração de e-mail e o endereço de cada vendedor antes da emissão real.':undefined;
   const data:QuickReviewData={importId,companyId:company.data.id,input:fields,candidates,preview:generated.snapshot,digest:!error&&!deliveryError&&generated.snapshot&&(environment==='homologation'||productionReady)?quickReviewDigest(generated.snapshot,environment):undefined,
-    environment,production:environment==='production'?{ready:productionReady}:undefined,
+    preparedRows:[...preparedRows],partialAvailable,environment,production:environment==='production'?{ready:productionReady}:undefined,
     version:review.data?.version??0,error:error??deliveryError,issues:generated.issues,foreignForAll:Boolean(profile.serviceCountry)||profile.issTaxation==="3",currency:profile.foreignTrade?.currency,needsIntermediary:profile.issWithholding==="3",transmissionEnabled:fiscalEnvironmentEnabled(environment,process.env),
     validityAdjustment:dateBlocked&&generated.snapshot&&canExtendProfileValidity(company.data,current,fields.competenceDate,todayInBrazil())?{profileId:current.id,profileVersion:current.version,profileHash:current.configuration_sha256,currentFrom:current.valid_from,targetFrom:fields.competenceDate,previewDigest:quickReviewDigest(generated.snapshot,environment)}:undefined};
   data.emailDelivery={enabled:email.enabled,testOnly:environment==='homologation',routes};
-  return {data,report,binding,previous:review.data,current,company:company.data};
+  return {data,report,binding,preparedRows,blockedRows,previous:review.data,current,company:company.data};
 }

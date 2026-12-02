@@ -24,6 +24,7 @@ try {
     "@/app/painel/conta/actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/conta/assinatura/actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/certificados/actions": path.join(root, "tests/ui/workflow-actions.ts"),
+    "@/app/painel/importacoes/actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/importacoes/review-actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/importacoes/production-actions": path.join(root, "tests/ui/workflow-actions.ts"),
     "@/app/painel/importacoes/quick-actions": path.join(root, "tests/ui/workflow-actions.ts"),
@@ -343,7 +344,7 @@ try {
     await page.goto(`${origin}/?screen=quick&foreign-address=1&nif-required=1`);
     assert.equal(await page.locator('.review-note-row').count(), 4, 'even a blocked preview keeps every line visible');
     const blocked = page.locator('.review-note-row[data-row="2"]');
-    assert.match(await blocked.locator('summary').innerText(), /Precisa revisar/);
+    assert.match(await blocked.locator('summary').innerText(), /Precisa de atenção/);
     await blocked.locator('summary').click();
     await blocked.getByRole('alert').waitFor({ state: 'visible' });
     assert.ok(await blocked.getByRole('checkbox', { name: 'Informar endereço no exterior', exact: true }).isDisabled());
@@ -351,9 +352,8 @@ try {
     assert.ok(await page.getByRole('button', { name: 'Confirmar e emitir em homologação', exact: true }).isDisabled());
     await blocked.locator('summary').click();
     await page.getByRole('button', { name: 'Atualizar prévia', exact: true }).click();
-    await page.waitForFunction(() => document.activeElement?.getAttribute('name') === 'row-2.address.postalCode');
-    assert.equal(await blocked.evaluate(el => el.open), true, 'native validation reveals the invalid collapsed address');
-    assert.equal(await page.evaluate(() => window.workflowUiTest.reviewJson), undefined, 'required fiscal data cannot be bypassed');
+    await page.waitForFunction(() => Boolean(window.workflowUiTest.reviewJson));
+    assert.equal(await page.evaluate(() => window.workflowUiTest.calls), 0, 'refresh of incomplete rows never queues a note');
     assert.ok(await page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth));
     await page.screenshot({ path: path.join(root, `shots/reports/review-lines-${width}.png`), fullPage: true });
     console.log(`Review rows ${width}px: optional address allowed, all lines preserved, stale consent cleared, NIF requirement explained and enforced`);
@@ -730,6 +730,54 @@ try {
       assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0,'missing credentials or migration never dispatches');
     }
     console.log(`Provider tests ${width}px: explicit single submit, trusted destination selection, independent statuses, configuration/migration gates, no overflow`);
+  }
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({width,height:900});await page.goto(`${origin}/?screen=quick&partial=1`);
+    const modal=page.getByRole('dialog',{name:'Revise e emita seu lote.',exact:true});
+    assert.equal(await modal.locator('.review-note-row').count(),4);
+    const pendingRow=modal.locator('.review-note-row[data-row="4"]');
+    assert.match(await pendingRow.locator('summary').innerText(),/Precisa de atenção/);
+    await pendingRow.locator('summary').click();await pendingRow.getByRole('alert').waitFor({state:'visible'});
+    assert.match(await pendingRow.getByRole('alert').innerText(),/NIF.*endereço/);
+    assert.match(await modal.locator('.review-note-row[data-row="5"] > summary').innerText(),/Já preparada/);
+    const consent=modal.getByRole('checkbox',{name:/Revisei os valores/});
+    const emit=modal.getByRole('button',{name:'Confirmar e emitir 2 notas prontas',exact:true});
+    await consent.check();assert.ok(await emit.isEnabled(),'pending row does not block the two ready notes');
+    await modal.getByRole('button',{name:'Atualizar prévia',exact:true}).click();
+    await page.waitForFunction(()=>Boolean(window.workflowUiTest.reviewJson));
+    await page.waitForFunction(()=>!document.querySelector('#quick-review-hint')?.textContent.includes('Conferindo a prévia'));
+    assert.equal(await consent.isChecked(),false);assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
+    assert.equal(await modal.locator('.review-note-row').count(),4,'pending and prepared lines survive refresh');
+    await consent.check();await page.screenshot({path:path.join(root,`shots/reports/partial-${width}.png`),fullPage:true});
+    await emit.click();await modal.getByRole('alert').filter({hasText:'Falha sintética preserva'}).waitFor();
+    const payload=JSON.parse(await page.evaluate(()=>window.workflowUiTest.reviewJson));assert.equal(payload.recipients.length,4);
+    await emit.click();await page.waitForFunction(()=>window.workflowUiTest.path==='/painel/notas/lotes/test-quick-batch');
+    const ids=await page.evaluate(()=>window.workflowUiTest.requestIds);assert.equal(ids[0],ids[1]);
+    assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await page.goto(`${origin}/?screen=batch-tools`);
+    const actions=page.locator('.batch-actions .btn');assert.equal(await actions.count(),3);
+    const boxes=await actions.evaluateAll(els=>els.map(el=>({height:el.getBoundingClientRect().height,radius:getComputedStyle(el).borderRadius})));
+    assert.ok(boxes.every(b=>Math.abs(b.height-boxes[0].height)<1),'all three batch buttons have the same height');
+    assert.ok(boxes.every(b=>b.radius==='16px'));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.screenshot({path:path.join(root,`shots/reports/batch-actions-${width}.png`),fullPage:true});
+    await page.goto(`${origin}/?screen=archive`);
+    await page.getByRole('button',{name:'Excluir importação',exact:true}).click();
+    const deletion=page.getByRole('dialog',{name:'Excluir importação salva',exact:true});
+    assert.ok(await deletion.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    await deletion.evaluate(async el=>{await Promise.allSettled(el.getAnimations({subtree:true}).map(animation=>animation.finished));});
+    await page.screenshot({path:path.join(root,`shots/reports/archive-${width}.png`),fullPage:true});
+    await deletion.getByRole('button',{name:'Manter importação',exact:true}).click();assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),0);
+    await page.getByRole('button',{name:'Excluir importação',exact:true}).click();
+    await deletion.getByRole('button',{name:'Excluir do histórico',exact:true}).click();await deletion.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>window.workflowUiTest.calls),1);
+    await page.goto(`${origin}/?screen=archive&fail=1`);
+    await page.getByRole('button',{name:'Excluir importação',exact:true}).click();
+    await deletion.getByRole('button',{name:'Excluir do histórico',exact:true}).click();
+    await deletion.getByRole('alert').waitFor();assert.ok(await deletion.isVisible());
+    assert.equal(await page.evaluate(()=>window.workflowUiTest.refreshes??0),0,'failed deletion keeps the report and dialog');
+    await deletion.getByRole('button',{name:'Manter importação',exact:true}).click();
+    console.log(`Partial/archive/actions ${width}px: attention does not block valid notes; complete row partition retained; refresh/confirmation separated; retry ID stable; explicit archive and cohesive buttons`);
   }
   assert.deepEqual(errors, []);
   console.log("Reports: cancelled read stays discarded; reload clears data; missing company blocks file selection; no runtime errors");

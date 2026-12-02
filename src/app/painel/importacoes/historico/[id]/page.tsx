@@ -1,3 +1,4 @@
+import { ArchiveImport } from "@/components/archive-import";
 import { PageHeader } from "@/components/page-header";
 import type {Metadata} from "next";
 import {notFound} from "next/navigation";
@@ -14,6 +15,7 @@ export default async function SavedReport({params}:{params:Promise<{id:string}>}
   if(report.error||!report.data)notFound();
   return <WorkspaceShell email={context.user.email} active="history" companyId={report.data.company_id}><div className="dashboard-content report-page">
     <PageHeader title="Revisão do relatório" description={report.data.file_name}
+      actions={<ArchiveImport id={id} fileName={report.data.file_name} historyHref={`/painel/importacoes/historico?empresa=${report.data.company_id}`} />}
       back={{ href: `/painel/importacoes/historico?empresa=${report.data.company_id}`, label: "Importações salvas" }} />
     <ImportedReportReview id={id}/>
   </div></WorkspaceShell>;

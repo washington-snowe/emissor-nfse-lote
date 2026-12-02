@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { parseShopeeSellerCsv } from "../src/lib/shopee-seller-csv.ts";
-import { prepareFiscalReview, previewFiscalReview, reviewCandidates, canonicalReviewJson, readReviewSnapshot } from "../src/lib/nfse/review.ts";
+import { prepareFiscalReview, previewFiscalReview, previewReadyFiscalReview, prepareReadyFiscalReview, reviewCandidates, canonicalReviewJson, readReviewSnapshot } from "../src/lib/nfse/review.ts";
 import { fiscalIssueField, reviewIssueMessage } from "../src/lib/nfse/review-feedback.ts";
 import type { FiscalProfile } from "../src/lib/nfse/dps.ts";
 
@@ -126,4 +126,40 @@ test("consolidação estrangeira preserva valores por linha para auditoria e rea
   assert.equal(snapshot.groups[0].foreignAmount, "11.00");
   assert.deepEqual(snapshot.groups[0].allocations.map(value => value.foreignAmount), ["1.10", "2.20", "3.30", "4.40"]);
   assert.deepEqual(reviewCandidates(report, snapshot).map(value => value.foreignAmount), ["1.10", "2.20", "3.30", "4.40"]);
+});
+
+test("emissão parcial conserva a partição completa: prontas, atenção e já preparadas", async () => {
+  const report = await reportFixture();
+  const candidates = reviewCandidates(report);
+  const raw = { ...input(), recipients: [{row:3,person:{...candidates[1].person,document:"11444777000161"}},{row:4,person:candidates[2].person,foreignAmount:"3.30"},{row:5,person:{...candidates[3].person,address:foreignAddress},foreignAmount:"4.40"}] };
+  const result = previewReadyFiscalReview(report, raw, binding, new Set([2]));
+  assert.ok(result.snapshot);
+  assert.deepEqual(result.snapshot.previouslyPreparedRows, [2]);
+  assert.deepEqual(result.snapshot.deferredRows, [4]);
+  assert.deepEqual(result.snapshot.groups.flatMap(g=>g.sourceRows), [3,5]);
+  assert.equal(result.snapshot.total, "6.60");
+  assert.equal(result.issues[0].field, "recipient.foreign_address");
+  assert.equal(result.snapshot.sourceRows, 4);
+  assert.equal(prepareFiscalReview(report,raw,binding).snapshot, undefined, "legacy all-or-nothing review remains strict");
+  const fixed = {...raw,recipients:raw.recipients.map(item=>item.row===4?{...item,person:{...candidates[2].person,address:foreignAddress}}:item)};
+  const next = prepareReadyFiscalReview(report,fixed,binding,new Set([2,3,5]));
+  assert.deepEqual(next.snapshot?.groups.flatMap(g=>g.sourceRows), [4]);
+  assert.equal(next.snapshot?.total,"3.30");
+  assert.deepEqual(next.snapshot?.deferredRows,[]);
+  assert.equal(next.snapshot?.recipientRoleConfirmed,true);
+});
+
+test("seleção parcial não emite nenhuma das duas origens duplicadas nem altera valor incompatível", async()=>{
+  const report=await reportFixture();
+  report.reportedSellers[1].storeId=report.reportedSellers[0].storeId;
+  const raw={...input(),recipientChoice:"single_recipient",commonRecipient:{kind:"cnpj",document:"11444777000161",country:"BR",legalName:"Synthetic recipient"}};
+  const duplicate=previewReadyFiscalReview(report,raw,binding,new Set());
+  assert.deepEqual(duplicate.snapshot?.deferredRows,[2,3]);
+  assert.deepEqual(duplicate.snapshot?.groups.flatMap(g=>g.sourceRows),[4,5]);
+  assert.equal(duplicate.snapshot?.total,"7.70");
+  const negative=await reportFixture();negative.review.rows[0].amount="-1.10";
+  const partial=previewReadyFiscalReview(negative,raw,binding,new Set());
+  assert.deepEqual(partial.snapshot?.deferredRows,[2]);assert.equal(partial.snapshot?.total,"9.90");
+  assert.equal(negative.review.rows[0].amount,"-1.10");
+  const allPrepared=previewReadyFiscalReview(negative,raw,binding,new Set([2,3,4,5]));assert.equal(allPrepared.snapshot,undefined);
 });

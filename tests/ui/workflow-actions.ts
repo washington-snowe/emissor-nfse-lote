@@ -1,5 +1,5 @@
 // UI boundary fixtures only: no Auth, Vault, key, credential or database access.
-import {quickUiData} from "./quick-fixture";
+import {quickUiData,partialUiData} from "./quick-fixture";
 declare global {
   interface Window { workflowUiTest: { calls: number; companyId: string; fileSize: number; passwordLength: number; reviewJson?: string; requestIds?: string[]; standaloneJson?: string; templateVersion?: string; path?: string; clipboard?: string;refreshes?:number;validityAdjustments?:number;validityInput?:string;emailOptIn?:FormDataEntryValue|null;emailCorrection?:FormDataEntryValue|null;manageError?:boolean;holdManage?:boolean;finishManage?:()=>void;updateOperation?:(status:string)=>void;productionChecks?:number;productionVerified?:boolean;submittedEnvironment?:FormDataEntryValue|null;providerTestDestination?:FormDataEntryValue|null } }
 }
@@ -28,7 +28,7 @@ export async function saveReport(form: FormData) {
   window.workflowUiTest.fileSize = (form.get("file") as File).size;
   return { id: "00000000-0000-4000-8000-000000000088", duplicate: false };
 }
-export async function refreshQuickReview(_id:string,payload:string){window.workflowUiTest.reviewJson=payload;await new Promise(resolve=>setTimeout(resolve,250));const parameters=new URLSearchParams(location.search);if(parameters.has("preview-error"))throw new Error("Synthetic preview failure");const data=quickUiData(JSON.parse(payload),parameters.has("production"));if(parameters.has("production-failure")){data.production={ready:false};data.digest=undefined;}return {data};}
+export async function refreshQuickReview(_id:string,payload:string){window.workflowUiTest.reviewJson=payload;await new Promise(resolve=>setTimeout(resolve,250));const parameters=new URLSearchParams(location.search);if(parameters.has("preview-error"))throw new Error("Synthetic preview failure");const data=parameters.has("partial")?partialUiData(JSON.parse(payload)):quickUiData(JSON.parse(payload),parameters.has("production"));if(parameters.has("production-failure")){data.production={ready:false};data.digest=undefined;}return {data};}
 export async function adjustQuickReviewValidity(_id:string,form:FormData){if(form.get("sameConfiguration")!=="on")return {error:"Confirmação sintética ausente."};window.workflowUiTest.validityAdjustments=(window.workflowUiTest.validityAdjustments??0)+1;window.workflowUiTest.validityInput=String(form.get("input"));await new Promise(resolve=>setTimeout(resolve,150));const data=quickUiData(JSON.parse(String(form.get("input"))));data.preview!.profileVersion=2;data.digest="c".repeat(64);return {data};}
 export async function confirmAndQueueQuickReview(_id:string,form:FormData){window.workflowUiTest.submittedEnvironment=form.get("environment");window.workflowUiTest.emailOptIn=form.get("emailReviewed");window.workflowUiTest.calls++;window.workflowUiTest.reviewJson=String(form.get("input"));(window.workflowUiTest.requestIds??=[]).push(String(form.get("request")));await new Promise(resolve=>setTimeout(resolve,120));return window.workflowUiTest.calls===1?{error:"Falha sintética preserva a confirmação."}:{id:"test-quick-batch",duplicate:true};}
 
@@ -47,3 +47,5 @@ export async function getDanfseDiagnostic(){return {available:false,details:'Dia
 export async function requestProviderTests(_state:unknown,form:FormData){window.workflowUiTest.calls++;window.workflowUiTest.providerTestDestination=form.get('destination');return {success:'Três testes sintéticos preparados, sem envio real.'};}
 
 export async function verifyProduction(){window.workflowUiTest.productionChecks=(window.workflowUiTest.productionChecks??0)+1;await new Promise(resolve=>setTimeout(resolve,200));const verified=!new URLSearchParams(location.search).has("production-failure");window.workflowUiTest.productionVerified=verified;return {verified,message:verified?"Acesso de produção sintético conferido, sem emissão.":"A verificação de produção sintética não foi concluída. Confira o diagnóstico.",details:"Diagnóstico sintético GET de produção. Nenhuma nota enviada."};}
+
+export async function archiveImport(id:string){window.workflowUiTest.calls++;window.workflowUiTest.reviewJson=id;return new URLSearchParams(location.search).has("fail")?{error:"Falha sintética na exclusão."}:{success:true};}

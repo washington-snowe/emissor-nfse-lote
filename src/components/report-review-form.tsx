@@ -10,11 +10,11 @@ import type { ReviewState } from "@/app/painel/importacoes/review-actions";
 
 export { PersonFields, personFromForm } from "./person-fields";
 
-export function ReportReviewForm({ candidates, version = 0, initial, defaults, previewOnly = false, rowLayout = false, issues = [], emailRoutes,
+export function ReportReviewForm({ candidates, version = 0, initial, defaults, previewOnly = false, rowLayout = false, preparedRows = [], issues = [], emailRoutes,
   onEdit, onPreviewStart, formRef, foreignForAll, currency, needsIntermediary, action }: {
   candidates: ReviewCandidate[]; version?: number; foreignForAll: boolean; currency?: string; needsIntermediary: boolean;
   initial?: ReviewSnapshot | ReviewPreview; defaults?: QuickReviewInput; previewOnly?: boolean; rowLayout?: boolean;
-  issues?: ReviewIssue[]; emailRoutes?: { email?: string; reason?: string }[];
+  preparedRows?: number[]; issues?: ReviewIssue[]; emailRoutes?: { email?: string; reason?: string }[];
   onEdit?: () => void; onPreviewStart?: () => void; formRef?: Ref<HTMLFormElement>;
   action: (previous: ReviewState, form: FormData) => Promise<ReviewState>;
 }) {
@@ -53,7 +53,7 @@ export function ReportReviewForm({ candidates, version = 0, initial, defaults, p
     <PersonFields prefix={`row-${candidate.row}`} initial={candidate.person} foreignAmount={candidate.foreignAmount}
       foreignForAll={foreignForAll || Boolean(intermediary && intermediaryCountry && intermediaryCountry !== "BR")} currency={currency} />
   </>;
-  return <form ref={formRef} className={`company-form fiscal-profile-form${rowLayout ? " review-lines-form" : ""}`} onChangeCapture={() => { setValidationError(""); onEdit?.(); }}
+  return <form ref={formRef} noValidate={rowLayout} className={`company-form fiscal-profile-form${rowLayout ? " review-lines-form" : ""}`} onChangeCapture={() => { setValidationError(""); onEdit?.(); }}
     onInvalidCapture={event => {
       // Validation runs before submit. Reveal only the first invalid field and
       // wait for the disclosure layout so a closed row cannot trap browser focus.
@@ -80,7 +80,7 @@ export function ReportReviewForm({ candidates, version = 0, initial, defaults, p
         evidenceReference: fields.get("evidenceReference"), recipientChoice: choice, grouping: fields.get("grouping"),
         confirmRecipientRole: !previewOnly && fields.get("confirmRecipientRole") === "on", commonRecipient: choice === "single_recipient" ? personFromForm(fields, "common") : undefined,
         intermediary: intermediary ? personFromForm(fields, "intermediary") : undefined,
-        recipients: candidates.map(candidate => ({ row: candidate.row, person: choice === "reported_sellers" ? personFromForm(fields, `row-${candidate.row}`) : undefined,
+        recipients: candidates.map(candidate => ({ row: candidate.row, person: choice === "reported_sellers" ? preparedRows.includes(candidate.row) ? candidate.person : personFromForm(fields, `row-${candidate.row}`) : undefined,
           foreignAmount: fields.get(`row-${candidate.row}.foreignAmount`) || undefined })) }));
       if (previewOnly) onPreviewStart?.();
       startTransition(() => submit(request));
@@ -89,7 +89,7 @@ export function ReportReviewForm({ candidates, version = 0, initial, defaults, p
       {!rowLayout && <><legend>{previewOnly ? "Altere os dados que precisar" : "Prepare a revisão fiscal"}</legend>
         <p>{previewOnly ? "Atualize a prévia após alterar os dados. A confirmação do lote fica no resumo desta página." : "Os vendedores são candidatos a tomador. Confirme a relação de prestação conforme sua orientação fiscal antes de usar seus dados."}</p></>}
       {rowLayout ? <details ref={settings} className="quick-review-edit review-batch-settings"><summary>Alterar dados</summary><p className="field-hint">Competência, tomador e agrupamento deste lote.</p>{commonSettings}</details> : commonSettings}
-      {rowLayout ? <ReviewNoteRows candidates={candidates} common={common} choice={choice} preview={initial} issues={issues} routes={emailRoutes}
+      {rowLayout ? <ReviewNoteRows candidates={candidates} common={common} choice={choice} preview={initial} preparedRows={preparedRows} issues={issues} routes={emailRoutes}
         renderEditor={candidate => choice === "reported_sellers" ? personEditor(candidate) : <>
           <button className="text-link" type="button" onClick={() => {
             if (settings.current) { settings.current.open = true; settings.current.scrollIntoView({ block: "nearest" }); settings.current.querySelector<HTMLInputElement>('[name="common.legalName"]')?.focus(); }

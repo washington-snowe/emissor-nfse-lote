@@ -83,6 +83,10 @@ try:
     review_count = re.search(r"^REVIEW_ASSERTIONS=(\d+)$", reviews, re.M)
     assert review_count and int(review_count[1]) >= 20, "Report review assertions did not complete"
     print(f"Report reviews/confirmation/integrity: {review_count[1]} assertions passed")
+    partial = sql((ROOT / "tests/database/partial-reviews.sql").read_text())
+    partial_count = re.search(r"^PARTIAL_ASSERTIONS=(\d+)$", partial, re.M)
+    assert partial_count and int(partial_count[1]) >= 26, "Partial review/archive assertions did not complete"
+    print(f"Partial selection/archive/replay/isolation: {partial_count[1]} assertions passed")
     fiscal_queue = sql((ROOT / "tests/database/fiscal-queue.sql").read_text())
     fiscal_queue_count = re.search(r"^FISCAL_QUEUE_ASSERTIONS=(\d+)$", fiscal_queue, re.M)
     assert fiscal_queue_count and int(fiscal_queue_count[1]) >= 30, "Fiscal queue assertions did not complete"

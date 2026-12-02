@@ -7,6 +7,7 @@ export type QuickReviewInput={competenceDate:string;commissionType:string;eviden
   commonRecipient?:FiscalPerson;intermediary?:FiscalPerson;recipients:{row:number;person?:FiscalPerson;foreignAmount?:string}[]};
 export type QuickReviewData={importId:string;companyId:string;input:QuickReviewInput;candidates:ReviewCandidate[];preview?:ReviewPreview;digest?:string;
   environment?:'homologation'|'production';production?:{ready:boolean};
+  preparedRows?:number[]; partialAvailable?:boolean;
   version:number;error?:string;issues?:ReviewIssue[];foreignForAll:boolean;currency?:string;needsIntermediary:boolean;transmissionEnabled:boolean;
   validityAdjustment?:{profileId:string;profileVersion:number;profileHash:string;currentFrom:string;targetFrom:string;previewDigest:string};
   emailDelivery?:{enabled:boolean;testOnly:boolean;routes:{email?:string;name?:string;reason?:string}[]};};

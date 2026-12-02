@@ -25,7 +25,7 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
       description={`${operations.length} ${operations.length === 1 ? "nota" : "notas"} · ${batch.data.environment === "production" ? "Produção" : "Homologação"}`}
       back={{ href: `/painel/notas?empresa=${batch.data.company_id}`, label: "Notas" }} />
     {(diagnostics.error||diagnostics.data!==true)&&<p className="save-notice">Novas transmissões aguardam a atualização do registro técnico. Operações já enviadas continuam permitindo somente consulta.</p>}
-    <div className="standalone-actions report-back"><FiscalControls batchId={batch.data.id} /><FiscalRefresh waiting={operations.some(operation => ["queued", "preparing", "sending", "uncertain", "reconciling"].includes(operation.status))} /></div>
-    {emailConfig(process.env).enabled&&<InvoiceEmailControls batchId={batch.data.id} environment={batch.data.environment}/>}<FiscalOperationList operations={operations} />
+    <div className="batch-actions report-back"><FiscalControls batchId={batch.data.id} /><FiscalRefresh waiting={operations.some(operation => ["queued", "preparing", "sending", "uncertain", "reconciling"].includes(operation.status))} />
+    {emailConfig(process.env).enabled&&<InvoiceEmailControls batchId={batch.data.id} environment={batch.data.environment}/>}</div><FiscalOperationList operations={operations} />
   </div></WorkspaceShell>;
 }

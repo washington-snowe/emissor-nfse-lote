@@ -17,10 +17,11 @@ export type ReviewSnapshot = {
   competenceDate: string; commissionType: string; evidenceReference: string;
   recipientRoleConfirmed: true;
   recipientChoice: "reported_sellers" | "single_recipient"; grouping: "per_row" | "same_recipient";
+  selectionVersion?: 1; deferredRows?: number[]; previouslyPreparedRows?: number[];
   sourceRows: number; currency: "BRL"; total: string; groups: ReviewGroup[];
 };
 export type ReviewPreview = Omit<ReviewSnapshot, "recipientRoleConfirmed"> & {recipientRoleConfirmed:false};
-export type ReviewIssue = { code: "review_fields" | "row_limit" | "invalid_recipient" | "invalid_fiscal_row" | "source_identity" | "duplicate_source" | "unsupported_amount" | "group_amount"; row?: number; field?: string };
+export type ReviewIssue = { code: "review_fields" | "row_limit" | "invalid_recipient" | "invalid_fiscal_row" | "source_identity" | "duplicate_source" | "unsupported_amount" | "group_amount" | "invalid_delivery"; row?: number; field?: string };
 
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -65,7 +66,7 @@ export type ReviewBinding = {
   environment?:'homologation'|'production';
   companyId: string; issuerCnpj: string; importId: string; profileId: string; profileSha256: string; profileVersion: number; profile: FiscalProfile;
 };
-function buildFiscalReview(report: ParsedShopeeReport, raw: unknown, binding: ReviewBinding, confirmed:boolean): { snapshot?: ReviewSnapshot | ReviewPreview; issues: ReviewIssue[] } {
+function buildFiscalReview(report: ParsedShopeeReport, raw: unknown, binding: ReviewBinding, confirmed:boolean, selection?: {preparedRows: ReadonlySet<number>; blockedRows?: ReadonlyMap<number, ReviewIssue>}): { snapshot?: ReviewSnapshot | ReviewPreview; issues: ReviewIssue[] } {
   const issues: ReviewIssue[] = [], input = object(raw);
   if (report.review.rows.length > MAX_FISCAL_REVIEW_ROWS) return { issues: [{ code: "row_limit" }] };
   const competence = text(input.competenceDate), commissionType = text(input.commissionType), evidence = text(input.evidenceReference);
@@ -83,9 +84,19 @@ function buildFiscalReview(report: ParsedShopeeReport, raw: unknown, binding: Re
     overrides.set(row.row, row);
   }
   const candidates = reviewCandidates(report), grouped = new Map<string, ReviewGroup>(), claims = new Set<string>();
+  const deferredRows: number[] = [], previouslyPreparedRows: number[] = [];
+  const scopeCounts = new Map<string, number>();
+  for (const seller of report.reportedSellers) {
+    const key = canonicalReviewJson([seller.storeId, seller.referencePeriod]);
+    scopeCounts.set(key, (scopeCounts.get(key) ?? 0) + 1);
+  }
   let total = 0n;
   for (const [index, source] of report.review.rows.entries()) {
     const row = source.location.row, seller = report.reportedSellers[index], override = overrides.get(row);
+    if (selection?.preparedRows.has(row)) { previouslyPreparedRows.push(row); continue; }
+    const blocked = selection?.blockedRows?.get(row);
+    if (blocked) { issues.push(blocked); continue; }
+    if (selection && (scopeCounts.get(canonicalReviewJson([seller.storeId, seller.referencePeriod])) ?? 0) > 1) { issues.push({ code: "duplicate_source", row }); continue; }
     if (source.currency !== "BRL") { issues.push({ code: "unsupported_amount", row }); continue; }
     let monetary: bigint;
     try { monetary = cents(source.amount); } catch { issues.push({ code: "unsupported_amount", row }); continue; }
@@ -119,17 +130,20 @@ function buildFiscalReview(report: ParsedShopeeReport, raw: unknown, binding: Re
       foreignAmount: foreignAmount === undefined ? undefined : fiscalDecimal(foreignAmount, "foreign.amount", true) });
     total += monetary;
   }
-  if (issues.length) return { issues };
+  if (issues.length && !selection) return { issues };
+  if (selection) deferredRows.push(...issues.flatMap(issue => issue.row === undefined ? [] : [issue.row]));
+  if (!grouped.size) return { issues };
   const snapshot: ReviewSnapshot | ReviewPreview = {
     contractVersion: 1, environment: binding.environment??"homologation", companyId: binding.companyId, issuerCnpj: binding.issuerCnpj,
     importId: binding.importId, fileSha256: report.review.source.fileSha256, profileId: binding.profileId,
     profileSha256: binding.profileSha256, profileVersion: binding.profileVersion,
     competenceDate: competence, commissionType, evidenceReference: evidence, recipientRoleConfirmed: confirmed,
     recipientChoice: input.recipientChoice as ReviewSnapshot["recipientChoice"], grouping: input.grouping as ReviewSnapshot["grouping"],
+    ...(selection && (deferredRows.length || previouslyPreparedRows.length) ? { selectionVersion: 1 as const, deferredRows, previouslyPreparedRows } : {}),
     sourceRows: report.review.rows.length, currency: "BRL", total: amount(total), groups: [...grouped.values()],
   };
   if (Buffer.byteLength(canonicalReviewJson(snapshot)) > 3_000_000) return { issues: [{ code: "row_limit" }] };
-  return { snapshot, issues: [] };
+  return { snapshot, issues };
 }
 
 export function prepareFiscalReview(report:ParsedShopeeReport,raw:unknown,binding:ReviewBinding):{snapshot?:ReviewSnapshot;issues:ReviewIssue[]} {
@@ -140,6 +154,14 @@ export function previewFiscalReview(report:ParsedShopeeReport,raw:unknown,bindin
   return buildFiscalReview(report,raw,binding,false) as {snapshot?:ReviewPreview;issues:ReviewIssue[]};
 }
 
+/** A partial selection preserves every source row as ready, deferred or already prepared. */
+export function previewReadyFiscalReview(report: ParsedShopeeReport, raw: unknown, binding: ReviewBinding, preparedRows: ReadonlySet<number>, blockedRows?: ReadonlyMap<number, ReviewIssue>) {
+  return buildFiscalReview(report, raw, binding, false, { preparedRows, blockedRows }) as { snapshot?: ReviewPreview; issues: ReviewIssue[] };
+}
+export function prepareReadyFiscalReview(report: ParsedShopeeReport, raw: unknown, binding: ReviewBinding, preparedRows: ReadonlySet<number>, blockedRows?: ReadonlyMap<number, ReviewIssue>) {
+  return buildFiscalReview(report, raw, binding, true, { preparedRows, blockedRows }) as { snapshot?: ReviewSnapshot; issues: ReviewIssue[] };
+}
+
 /** Defensive display boundary. Fiscal eligibility is rechecked by the server before any later job. */
 export function readReviewSnapshot(value: unknown, importId: string, fileHash: string): ReviewSnapshot | null {
   try {
@@ -148,6 +170,8 @@ export function readReviewSnapshot(value: unknown, importId: string, fileHash: s
       raw.recipientRoleConfirmed !== true || !validFiscalDate(raw.competenceDate) || !Array.isArray(raw.groups) || raw.groups.length < 1 || raw.groups.length > MAX_FISCAL_REVIEW_ROWS ||
       typeof raw.total !== "string" || !/^(0|[1-9]\d{0,17})\.\d{2}$/.test(raw.total) ||
       typeof raw.commissionType !== "string" || typeof raw.evidenceReference !== "string" || typeof raw.profileVersion !== "number") return null;
+    if (raw.selectionVersion !== undefined && (raw.selectionVersion !== 1 || !Array.isArray(raw.deferredRows) || !Array.isArray(raw.previouslyPreparedRows) ||
+      [...raw.deferredRows, ...raw.previouslyPreparedRows].some(row => !Number.isSafeInteger(row) || row < 1))) return null;
     for (const item of raw.groups) {
       const group = object(item), recipient = object(group.recipient);
       const sourceRows = group.sourceRows;

@@ -36,6 +36,7 @@ export function reviewIssueMessage(issue: ReviewIssue): string {
     case "unsupported_amount": return "Confira o valor e a moeda no relatório original. Nenhum valor foi descartado.";
     case "duplicate_source": return "A mesma loja e mês aparecem mais de uma vez. Confira o relatório original.";
     case "source_identity": return "Confira o identificador da loja e o mês no relatório original.";
+    case "invalid_delivery": return "Confira o e-mail do vendedor no relatório ou o agrupamento com destinos diferentes.";
     case "group_amount": return "Confira os valores das linhas que serão consolidadas.";
     case "row_limit": return "A revisão fiscal aceita até 500 linhas por relatório.";
     case "review_fields": return "Confira a competência, o tomador e o agrupamento nos dados do lote.";

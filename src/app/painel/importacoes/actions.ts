@@ -44,3 +44,16 @@ export async function retryImport(id: string): Promise<{ error?: string }> {
   revalidatePath(`/painel/importacoes/historico/${id}`);
   return {};
 }
+
+export async function archiveImport(id: string): Promise<{ success?: boolean; error?: string }> {
+  const { client, context } = await requireWorkspace();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: "Importação não encontrada." };
+  const owned = await client.from("report_imports").select("id").eq("id", id).eq("tenant_id", context.tenantId).maybeSingle();
+  if (owned.error || !owned.data) return { error: "A importação não está disponível no seu histórico. Atualize a página." };
+  const admin = createAdminClient();
+  if (!admin) return { error: "Não foi possível excluir agora. Tente novamente." };
+  const result = await admin.rpc("archive_report_import", { p_actor: context.user.id, p_import: id });
+  if (result.error || result.data !== true) return { error: "Não foi possível confirmar a exclusão. Atualize o histórico antes de tentar de novo." };
+  revalidatePath("/painel/importacoes", "layout");
+  return { success: true };
+}

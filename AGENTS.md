@@ -196,3 +196,27 @@ Lint dos arquivos alterados, TypeScript e build passaram. O build local usou
 perfil de fontes portable e removeu somente no processo as três NEXT_PUBLIC
 herdadas que a política do projeto proíbe; configuração remota preservada. Nenhuma
 migração, transmissão fiscal, envio de e-mail ou cobrança real foi executada.
+
+
+Atualização de 02/12/2026: a migração **28**
+(`202612020028_partial_reviews_and_import_archive.sql`) foi aplicada
+administrativamente; definições, permissões e RLS foram conferidas no projeto
+hospedado, com recarga de schema PostgREST. Não pedir para repeti-la. A revisão
+rápida permite confirmar somente notas prontas, mantendo a partição original
+completa entre selecionadas, pendentes e já reservadas no ambiente. O banco
+recompõe escopos das selecionadas, valida reservas reais e conserva valores,
+alocações e cobertura exatos. Uma revisão posterior de linhas restantes não
+invalida lotes parciais já aprovados; perfil atual, consentimento e prontidão
+continuam obrigatórios. Replay pelo UUID recupera somente o lote original e
+pode completar inscrição de e-mail já consentida, sem outra preparação ou POST.
+A exclusão de importação é arquivamento auditado com confirmação explícita:
+remove da lista, mas preserva original, notas, documentos e reservas; não
+interrompe lote já aprovado. Reimportar restaura a mesma identidade sem zerar
+reservas. Novas revisões/lotes arquivados são recusados. Expansões de UI seguem
+locais. Campos incompletos não impedem atualizar a prévia parcial; validação
+fiscal por linha ocorre no servidor e somente a seleção válida pode confirmar.
+Detalhes em `docs/revisao-fiscal.md`. Validação: 223 unitários aprovados / oito
+ignorados, integrações de revisão rápida e avulsa, suíte PostgreSQL completa
+com concorrência/recuperação e 27 asserções novas, UI desktop/mobile (até320px),
+TypeScript, lint dos arquivos alterados e build aprovados. Nenhum teste operou
+notas, e-mails ou cobranças reais. Cron preexistente do usuário preservado.

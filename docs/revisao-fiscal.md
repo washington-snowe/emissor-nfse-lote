@@ -2,7 +2,7 @@
 
 ## Uso
 
-O fluxo principal agora é **escolher CSV → revisar no popup da importação → confirmar e emitir em homologação**. A escolha do CSV aciona a validação local e o salvamento privado do original, informado antes do upload. A página `/painel/importacoes?relatorio={id}` acompanha o processamento automaticamente e abre a revisão em um `dialog` modal nativo. Há uma única lista de notas, sem repetir a tabela do CSV acima. O histórico abre o mesmo componente de revisão, sem a sequência antiga de preparar, salvar, abrir e confirmar em páginas distintas.
+O fluxo principal agora é **escolher CSV → revisar no popup da importação → confirmar as notas prontas no ambiente exibido**. A escolha do CSV aciona a validação local e o salvamento privado do original, informado antes do upload. A página `/painel/importacoes?relatorio={id}` acompanha o processamento automaticamente e abre a revisão em um `dialog` modal nativo. Há uma única lista de notas, sem repetir a tabela do CSV acima. O histórico abre o mesmo componente de revisão, sem a sequência antiga de preparar, salvar, abrir e confirmar em páginas distintas.
 
 O popup tem cabeçalho e confirmação fixos, com rolagem do conteúdo entre eles. Fora dele ficam apenas o resumo compacto e **Revisar notas**, para reabrir. Escape ou **Fechar revisão** não enviam nem salvam confirmação; desmarcam o consentimento e devolvem o foco ao botão de abertura. O modal torna o fundo inerte, bloqueia sua rolagem enquanto aberto e restaura o estado ao fechar ou desmontar. Durante atualização, ajuste de vigência ou confirmação em andamento, o fechamento fica bloqueado. A prévia local durante o upload automático não mostra uma segunda tabela; a conferência exclusivamente local continua disponível nas suas telas próprias. Os testes com 38 notas sintéticas cobrem rolagem interna, botão fixo, teclado, fechar/reabrir e ausência de notas enfileiradas nessas interações em 1440/820/390/320 px.
 
@@ -10,11 +10,11 @@ O modelo inicial de afiliados preenche tipo de comissão, referência do modelo,
 
 **Alterar dados** mantém os campos preenchidos e recolhidos, inclusive dados de exterior quando aplicáveis. Uma alteração desmarca a confirmação e exige atualizar a prévia. Não se solicita digitar uma referência de contador para usar o modelo; a referência automática identifica o modelo e a revisão pelo titular, sem afirmar orientação profissional inexistente.
 
-Os dados disponíveis são preenchidos como candidatos. Documentos, nomes e e-mails podem ser corrigidos. Endereço estrangeiro é estruturado e obrigatório; o texto livre do CSV não é dividido por suposição. Ausência de NIF exige escolher o motivo publicado no XSD. Valores de comércio exterior são informados por linha, sem converter moedas nem repetir um valor padrão do perfil. Intermediário identificado é informado separadamente; retenção por intermediário exige seus dados.
+Os dados disponíveis são preenchidos como candidatos. Documentos, nomes e e-mails podem ser corrigidos. Endereço estrangeiro, quando exigido pela identificação fiscal escolhida, é estruturado; o texto livre do CSV não é dividido por suposição. Ausência de NIF exige escolher o motivo publicado no XSD. Valores de comércio exterior são informados por linha, sem converter moedas nem repetir um valor padrão do perfil. Intermediário identificado é informado separadamente; retenção por intermediário exige seus dados.
 
-O usuário escolhe uma nota prevista por linha ou consolidação de pessoas cujos dados completos são idênticos, dentro da mesma competência, comissão, moeda e perfil. País estrangeiro não transforma a tributação em exportação. Toda linha precisa ser preservada e válida; zeros, negativos, moeda diferente ou precisão não atendida bloqueiam preparação, sem descarte ou arredondamento automático.
+O usuário escolhe uma nota prevista por linha ou consolidação de pessoas cujos dados completos são idênticos, dentro da mesma competência, comissão, moeda e perfil. País estrangeiro não transforma a tributação em exportação. Toda linha é preservada. Na revisão rápida, zeros, negativos, moeda diferente, precisão não atendida e outros dados inválidos deixam somente as linhas afetadas pendentes, sem descarte ou arredondamento automático. As demais podem formar uma seleção parcial após confirmação explícita.
 
-A prévia automática é efêmera e tem `recipientRoleConfirmed=false`; não cria confirmação nem lote. **Revisei, confirmar e emitir em homologação** é a única ação final da interface, após marcar que revisou e autoriza o envio. O servidor relê relatório/perfil da sessão, reconstrói a prévia e compara seu digest com o exibido; só então gera snapshot confirmado, valida todos os XMLs, salva/confirma a versão e chama a RPC de enfileiramento existente. Os estados de banco permanecem distintos e auditados. Alterações posteriores invalidam preparações ainda não enviadas; operações cuja transmissão começou mantêm seu conteúdo para consulta.
+A prévia automática é efêmera e tem `recipientRoleConfirmed=false`; não cria confirmação nem lote. **Revisei, confirmar e emitir em homologação** é a única ação final da interface, após marcar que revisou e autoriza o envio. O servidor relê relatório/perfil da sessão, reconstrói a prévia e compara seu digest com o exibido; só então gera snapshot confirmado, valida todos os XMLs, salva/confirma a versão e chama a RPC de enfileiramento existente. Os estados de banco permanecem distintos e auditados. Alterações posteriores continuam sujeitas aos guards de perfil e confirmação. Seleções parciais já aprovadas mantêm suas operações quando uma nova seleção cuida de linhas restantes, sem sobreposição; operações cuja transmissão começou mantêm seu conteúdo para consulta.
 
 A solicitação mantém UUID em retries após perda de resposta. Se o salvamento da revisão já ocorreu, a repetição reconhece o conteúdo canônico idêntico e reutiliza a revisão. Enfileirar é idempotente por revisão/solicitação, além das reservas de origem existentes. Falha entre confirmação e fila não transmite notas; a mesma solicitação pode continuar sem criar outra revisão/lote. Outra sessão com conteúdo diferente exige atualizar a prévia. A UI informa se o envio de homologação está desativado no servidor, sem apresentá-lo como nota já emitida.
 
@@ -79,3 +79,56 @@ XSD, prontidão de produção e confirmação dos destinos continuam sendo valid
 As mensagens por linha projetam apenas identificadores de campo reconhecidos,
 sem retornar texto livre de exceções. Nenhum SQL, novo A1 ou emissão real é
 necessário para validar esta alteração. Os testes usam dados sintéticos.
+
+
+## Seleção parcial e exclusão de importação — 02/12/2026
+
+A revisão rápida classifica cada linha como **Dados prontos**, **Precisa de
+atenção** ou **Já preparada**. Expandir uma pendência revela o campo concreto a
+corrigir. O resumo e o total contemplam somente as notas prontas. A confirmação
+informa quantas serão preparadas e quantas linhas ficarão salvas, sem envio.
+Atualizar a prévia pode conter campos incompletos: o servidor os classifica por
+linha, sem permitir que a validação nativa de uma linha pendente impeça atualizar
+as outras. Atualizar nunca confirma nem emite e desmarca o consentimento anterior.
+
+A migração **28**, `202612020028_partial_reviews_and_import_archive.sql`, acrescenta
+uma partição explícita e conferida no banco: cada linha original aparece exatamente
+uma vez entre selecionadas, pendentes e já preparadas. Os valores do original não
+são modificados; totais e alocações somam apenas as selecionadas. Reservas reais da
+fila identificam as já preparadas no ambiente correspondente; não são estados
+confiados ao navegador. O banco recompõe o escopo das selecionadas a partir do
+original e recusa cobertura incompleta, sobreposição, falsa reserva ou soma errada.
+As duas linhas de uma origem ambígua repetida ficam pendentes. Conflito de destino
+na consolidação impede somente o grupo afetado. Falta de prontidão de produção,
+perfil vigente, consentimento, configuração global de entrega ou limite de linhas
+continua sendo uma dependência global, apresentada com seu motivo específico.
+
+Depois de corrigir uma pendência, uma nova revisão prepara somente as linhas
+restantes. Os lotes parciais já aprovados continuam sujeitos ao perfil atual,
+consentimento e prontidão originais, mas uma revisão posterior de outras linhas
+não os invalida. A RPC de recuperação consulta o lote original pelo usuário,
+importação e UUID da solicitação; repetir após perda de resposta recupera esse
+lote mesmo depois de suas linhas reservadas alterarem a nova prévia. Não repete
+transmissões. Se a inscrição na fila de e-mail não concluiu, o mesmo consentimento
+explícito permite retomá-la sem reenfileirar as notas.
+
+**Excluir importação** aparece na lista de importações salvas e em seu detalhe,
+com diálogo de confirmação. Exclui da lista por arquivamento, com RLS e auditoria;
+não remove evidências fiscais, reservas de origem, notas, documentos ou lotes já
+aprovados. Novas revisões/lotes da importação arquivada ficam bloqueados. Importar
+o mesmo arquivo restaura o mesmo ID e preserva suas reservas, impedindo duplicação.
+A UI explica esses efeitos antes de confirmar. Não é exclusão da conta ou dos
+registros fiscais sujeitos a retenção.
+
+Os controles **Retomar processamento do lote**, **Atualizar histórico** e
+**Preparar entrega de e-mails** compartilham a mesma barra, altura, espaçamento
+e raio. As expansões usam chevrons consistentes; erros permanecem junto da ação.
+
+Validação: 223 testes unitários aprovados e oito ignorados por dependências
+externas/privadas; suíte completa de banco PostgreSQL, concorrência e recuperação
+aprovada, incluindo 27 asserções novas de seleção/arquivo/replay/isolamento.
+Integração das ações usa fronteiras Auth/DB/worker sintéticas e cobre seleção
+parcial, consentimento, XSD, sessão, tenant, exclusão e recuperação da inscrição
+de e-mail. UI cobre desktop e celular, inclusive 320 px, com atualização sem
+emissão, consentimento renovado, campos exatos, confirmação de exclusão e controles
+alinhados. Nenhuma nota, mensagem ou cobrança real é gerada por esses testes.

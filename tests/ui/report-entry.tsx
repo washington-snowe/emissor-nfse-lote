@@ -19,7 +19,11 @@ import { AutomaticAffiliateSummary } from "../../src/components/automatic-affili
 import { AutomaticCertificateStatus } from "../../src/components/automatic-certificate-status";
 import {QuickReportReview} from "../../src/components/quick-report-review";
 import {EmailProviderTests} from "../../src/components/email-provider-tests";
-import {quickUiData} from "./quick-fixture";
+import { ArchiveImport } from "../../src/components/archive-import";
+import { FiscalControls } from "../../src/components/fiscal-controls";
+import { FiscalRefresh } from "../../src/components/fiscal-refresh";
+import { InvoiceEmailControls } from "../../src/components/invoice-email-controls";
+import {quickUiData,partialUiData} from "./quick-fixture";
 
 const parameters = new URLSearchParams(location.search);
 const screen = parameters.get("screen");
@@ -43,7 +47,7 @@ const meiSetup = <MeiFiscalSetup companyId="test-company" municipality="São Pau
   }} />;
 const automaticSetup = <AutomaticAffiliateSummary companyId="test-company" regime={parameters.has("simples") ? "simples" : "mei"} municipality="São Paulo / SP"
   initial={parameters.has("simples") ? undefined : {valid_from:"2025-06-10",configuration:{issuerMunicipality:"3550308",series:"1",simplesOption:"2",specialRegime:"0",serviceMunicipality:"3550308",nationalTaxCode:"170601",description:"Promoção de vendas como afiliado",issTaxation:"1",issWithholding:"1",totals:{mode:"not_informed"}}}} reason={parameters.has("simples") ? "simples_data_required" : "configured"}/>;
-const quickData=quickUiData(undefined,parameters.has("production"));
+const quickData=parameters.has("partial")?partialUiData():quickUiData(undefined,parameters.has("production"));
 if(parameters.has("production-check")){quickData.production={ready:false};quickData.digest=undefined;}
 if(parameters.has("many-notes")&&quickData.preview){
   const first=quickData.preview.groups[0];
@@ -108,7 +112,7 @@ createRoot(document.getElementById("root")!).render(
       <span className="eyebrow">{["profile","login","plans","referrals"].includes(screen ?? "") ? "Conta" : "Relatórios de comissões"}</span>
       <h1>{screen === "plans" ? "Sua assinatura." : screen === "profile" ? "Seu perfil." : screen === "login" ? "Seus dados de acesso." : screen === "standalone" ? "Sua nota de afiliado, sem começar do zero." : screen === "operations" ? "Acompanhe suas emissões." : "Confira seu relatório da Shopee."}</h1>
       <p>Escolha sua empresa e confira o CSV mensal por vendedor antes de preparar a emissão.</p>
-      {screen==="provider-tests"?providerTests:screen==="email-operations"?emailOperations:screen==="quick"?<QuickReportReview initial={quickData}/>:screen==="upload"?<ReportPreview companies={companies} initialCompanyId="test-company-a" automaticUpload saveAction={saveReport}/>:screen === "automatic" ? automaticSetup : screen === "automatic-certificate" ? <AutomaticCertificateStatus verification={{status:parameters.get("status")??"checking",result_code:parameters.has("verified") ? "sefin_verified" : null,http_status:parameters.has("verified")?404:null,updated_at:"2026-11-12T12:00:00Z",verified_at:null,next_attempt:null}}/> : screen === "mei" ? meiSetup : screen === "profile" ? <AccountProfileForm name="Pessoa sintética" phone="" /> : screen === "login" ? <LoginChangeForm kind="password" /> : screen === "plans" ? <SubscriptionPlans ready={!parameters.has("unavailable")} request="00000000-0000-4000-8000-000000000099" /> : screen === "referrals" ? <ReferralLink url="https://emissor.example/criar-conta?ref=aaaaaaaaaaaaaaaaaaaa" /> : screen === "standalone" ? standalone : screen === "operations" ? operations : screen === "review" ? review : screen === "review-confirmation" ? <ReviewConfirmation id="test-review" sha256={"a".repeat(64)} /> : screen === "fiscal" ? <FiscalProfileForm municipality="3550308" regime={parameters.has("simples") ? "simples" : "mei"} action={async (_state, form) => {
+      {screen==="archive"?<ArchiveImport id="00000000-0000-4000-8000-000000000099" fileName="relatorio-sintetico.csv"/>:screen==="batch-tools"?<div className="batch-actions"><FiscalControls batchId="synthetic-batch"/><FiscalRefresh waiting={false}/><InvoiceEmailControls batchId="synthetic-batch" environment="production"/></div>:screen==="provider-tests"?providerTests:screen==="email-operations"?emailOperations:screen==="quick"?<QuickReportReview initial={quickData}/>:screen==="upload"?<ReportPreview companies={companies} initialCompanyId="test-company-a" automaticUpload saveAction={saveReport}/>:screen === "automatic" ? automaticSetup : screen === "automatic-certificate" ? <AutomaticCertificateStatus verification={{status:parameters.get("status")??"checking",result_code:parameters.has("verified") ? "sefin_verified" : null,http_status:parameters.has("verified")?404:null,updated_at:"2026-11-12T12:00:00Z",verified_at:null,next_attempt:null}}/> : screen === "mei" ? meiSetup : screen === "profile" ? <AccountProfileForm name="Pessoa sintética" phone="" /> : screen === "login" ? <LoginChangeForm kind="password" /> : screen === "plans" ? <SubscriptionPlans ready={!parameters.has("unavailable")} request="00000000-0000-4000-8000-000000000099" /> : screen === "referrals" ? <ReferralLink url="https://emissor.example/criar-conta?ref=aaaaaaaaaaaaaaaaaaaa" /> : screen === "standalone" ? standalone : screen === "operations" ? operations : screen === "review" ? review : screen === "review-confirmation" ? <ReviewConfirmation id="test-review" sha256={"a".repeat(64)} /> : screen === "fiscal" ? <FiscalProfileForm municipality="3550308" regime={parameters.has("simples") ? "simples" : "mei"} action={async (_state, form) => {
         window.workflowUiTest.calls++;
         await new Promise(resolve => setTimeout(resolve, 100));
         return window.workflowUiTest.calls === 1 ? { error: "Falha sintética de validação; confira os campos." } :

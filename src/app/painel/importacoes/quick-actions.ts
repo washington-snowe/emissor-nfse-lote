@@ -4,8 +4,8 @@ import {revalidatePath} from "next/cache";
 import {requireWorkspace} from "@/lib/tenancy-server";
 import {createAdminClient} from "@/lib/supabase/admin";
 import {loadQuickReportReview} from "@/lib/quick-report-review";
-import {cleanQuickReviewInput,type QuickReviewData} from "@/lib/nfse/quick-review";
-import {prepareFiscalReview,canonicalReviewJson} from "@/lib/nfse/review";
+import {cleanQuickReviewInput,quickReviewDigest,type QuickReviewData} from "@/lib/nfse/quick-review";
+import {prepareReadyFiscalReview,canonicalReviewJson,readReviewSnapshot} from "@/lib/nfse/review";
 import {buildDps} from "@/lib/nfse/dps";
 import {validateFiscalDocuments} from "@/lib/nfse/schema";
 import {processQueuedWork} from "@/lib/queue-runner";
@@ -40,12 +40,31 @@ export async function adjustQuickReviewValidity(importId:string,form:FormData):P
   return updated?{data:updated.data}:{error:"A vigência foi salva. Atualize a página para revisar a nova versão antes de emitir."};
 }
 export async function confirmAndQueueQuickReview(importId:string,form:FormData):Promise<QuickSubmitResult>{
-  const {context}=await requireWorkspace();
+  const {context,client}=await requireWorkspace();
   const environment=selectedFiscalEnvironment(process.env);
   if((form.get('environment')??'homologation')!==environment)return {error:'O ambiente de emissão mudou. Atualize a revisão e confira novamente antes de confirmar.'};
   if(form.get("reviewed")!=="on")return {error:"Confirme que revisou as notas, o tomador e a competência exibidos."};
   const input=readInput(form.get("input")),digest=form.get("digest"),request=form.get("request"),version=form.get("version");
   if(!input||typeof digest!=="string"||!/^[a-f0-9]{64}$/.test(digest)||typeof request!=="string"||!/^[0-9a-f-]{36}$/i.test(request)||typeof version!=="string"||!/^(0|[1-9]\d{0,8})$/.test(version))return {error:"Não foi possível conferir a solicitação. Atualize a prévia."};
+  // A lost acknowledgement must recover the original batch even after its rows
+  // became reserved. This lookup is owner-bound and cannot enqueue anything.
+  const prior = await client.rpc("report_request_snapshot", { p_import: importId, p_request: request });
+  const priorRaw = prior.data?.snapshot;
+  const priorSnapshot = priorRaw ? readReviewSnapshot(priorRaw, importId, priorRaw.fileSha256) : null;
+  if (!prior.error && prior.data?.id && priorSnapshot) {
+    if (priorSnapshot.environment !== environment || quickReviewDigest({ ...priorSnapshot, recipientRoleConfirmed: false }, environment) !== digest) return { error: "Esta solicitação já pertence a outro resumo. Confira suas notas antes de continuar." };
+    // Queue creation may have committed before email enrollment or its response.
+    // Recover only this existing batch, with the explicit delivery consent intact.
+    if (form.get("emailReviewed") === "on") {
+      const recoveryAdmin = createAdminClient();
+      if (!recoveryAdmin) return { error: "O lote já foi preparado. Atualize suas notas para conferir a entrega de e-mails." };
+      const emails = await recoveryAdmin.rpc("enable_invoice_email", { p_actor: context.user.id, p_batch: prior.data.id });
+      if (emails.error || emails.data !== true) return { error: "O lote foi preparado, mas a fila de e-mail não pôde ser confirmada. Repita esta mesma solicitação; as notas não serão duplicadas." };
+    }
+    after(async()=>{try{await processQueuedWork(context.tenantId);}catch{/* Resume only existing durable work. */}});
+    revalidatePath("/painel/importacoes","layout");revalidatePath("/painel/notas","layout");
+    return { id: prior.data.id, duplicate: true };
+  }
   const admin=createAdminClient(),loaded=await loadQuickReportReview(importId,input,false);
   if(!admin||!loaded||loaded.data.error||loaded.data.digest!==digest)return {error:"Os dados ou o perfil fiscal mudaram. Atualize a prévia e revise novamente antes de confirmar."};
   if(loaded.data.emailDelivery?.enabled&&form.get("emailReviewed")!=="on")return {error:"Atualize a revisão para conferir também os destinos dos e-mails."};
@@ -53,7 +72,7 @@ export async function confirmAndQueueQuickReview(importId:string,form:FormData):
   const reserved=await admin.rpc("reserve_company_operation",{p_actor:context.user.id,p_company:loaded.binding.companyId,p_operation:"prepare_batch"});
   if(reserved.error||reserved.data!==true)return {error:"Aguarde alguns minutos antes de preparar outro lote."};
   // Only this explicitly checked submission may create a confirmed-role snapshot.
-  const reviewed=prepareFiscalReview(loaded.report,{...input,confirmRecipientRole:true},loaded.binding);
+  const reviewed=prepareReadyFiscalReview(loaded.report,{...input,confirmRecipientRole:true},loaded.binding,loaded.preparedRows,loaded.blockedRows);
   if(!reviewed.snapshot)return {error:"A revisão contém dados inválidos. Confira a prévia novamente."};
   const snapshot=reviewed.snapshot;
   const xmls=snapshot.groups.map(group=>buildDps({environment,issuerCnpj:loaded.binding.issuerCnpj,profile:loaded.binding.profile,dpsNumber:"1",emissionTime:`${snapshot.competenceDate}T12:00:00+00:00`,competenceDate:snapshot.competenceDate,amount:group.amount,recipient:group.recipient,intermediary:group.intermediary,foreignAmount:group.foreignAmount}).xml);
