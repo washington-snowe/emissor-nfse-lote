@@ -540,3 +540,10 @@
  .rex-workspace .quick-review-dialog .report-totals dd { font-size: 16px; }
  .rex-workspace .overview-metric-help { font-size: 10px; }
 }
+
+/* Batch actions keep a common baseline and never stretch to different heights. */
+.rex-workspace .batch-actions { align-items: center; gap: 10px; }
+.rex-workspace .batch-actions :is(.fiscal-controls,form) { margin: 0; }
+.rex-workspace .batch-actions .btn { min-height: 40px; height: auto; margin: 0; padding-block: 10px; }
+.rex-workspace .batch-delivery-notice { margin: 0 0 16px; }
+@media (max-width: 600px) { .rex-workspace .batch-actions .btn { min-height: 44px; } }

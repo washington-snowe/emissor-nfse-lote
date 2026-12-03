@@ -257,3 +257,14 @@ transferência inicial. Browsers modernos já usavam WOFF2, portanto não há ga
 de latência comprovado. A tentativa de separar CSS global foi revertida porque
 não compensava o custo nas rotas do painel. Não reaplicar essa tentativa como se
 fosse uma mudança aceita. Evidências em `docs/auditorias/next-performance-20261203.md`.
+
+Recuperação automática de lotes: o setup operacional vigente é
+`supabase/cron/workflow-worker.sql`, aplicado após o endpoint unificado. Mantém o
+mesmo tick/job30s e os mesmos segredos privados. A condição considera trabalho
+fiscal vencido sem lease ativo além de e-mails; não retoma intervenção. O endpoint
+legado `/api/jobs/email` mantém sua autenticação própria e acorda
+`processQueuedWork` após202. Não reaplicar o setup antigo somente de e-mails nem
+editar a alteração preexistente em `invoice-email-worker.sql`. A inscrição de
+e-mail dos relatórios de produção já ocorre na confirmação SQL; botão redundante
+foi removido. Não converter status da fila em autorização sem recibo e não
+repetir POST de operação transmitida. Ver `docs/desempenho-fila-painel.md`.

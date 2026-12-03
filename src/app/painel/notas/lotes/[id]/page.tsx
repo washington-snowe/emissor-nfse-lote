@@ -1,6 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import {InvoiceEmailControls} from "@/components/invoice-email-controls";
-import {emailConfig} from "@/lib/email/config";
 import {attachEmailStatuses} from "@/lib/email/display";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -28,6 +26,6 @@ export default async function Batch({ params }: { params: Promise<{ id: string }
       back={{ href: `/painel/notas?empresa=${batch.data.company_id}`, label: "Notas" }} />
     {(diagnostics.error||diagnostics.data!==true)&&<p className="save-notice">Novas transmissões aguardam a atualização do registro técnico. Operações já enviadas continuam permitindo somente consulta.</p>}
     <div className="batch-actions report-back"><FiscalControls batchId={batch.data.id} /><FiscalRefresh waiting={operations.some(operation => ["queued", "preparing", "sending", "uncertain", "reconciling"].includes(operation.status))} />
-    {emailConfig(process.env).enabled&&<InvoiceEmailControls batchId={batch.data.id} environment={batch.data.environment}/>}</div><FiscalOperationList operations={operations} />
+    </div><p className="field-hint batch-delivery-notice">Após a autorização, os documentos são enviados automaticamente aos destinos confirmados na revisão. Você pode acompanhar a entrega nos detalhes de cada nota.</p><FiscalOperationList operations={operations} />
   </div></WorkspaceShell>;
 }

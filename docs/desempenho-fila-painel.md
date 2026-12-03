@@ -65,3 +65,42 @@ continua acessível a leitores de tela.
   Interface de relatórios e contas, corridas de navegação e botões em
   desktop/390/320 px passaram, incluindo movimento reduzido e área de clique
   estável. TypeScript, lint dos arquivos alterados e build passaram.
+
+## Recuperação automática do lote confirmado — 03/12/2026
+
+O agendador Supabase existente executava `private.tick_invoice_email()` a cada
+30 segundos, mas sua condição só verificava e-mails prontos e o endpoint só
+processava e-mails. Uma interrupção na cadeia fiscal podia deixar notas
+confirmadas na fila até o Cron diário ou uma retomada manual. No diagnóstico
+administrativo desta correção havia 14 operações de produção sem transmissão,
+todas de relatório, aprovadas e já inscritas para entrega de e-mail.
+
+`supabase/cron/workflow-worker.sql` atualiza o mesmo tick e o mesmo job nomeado,
+sem criar outro agendamento, trocar segredos ou alterar operações. Acorda também
+quando há trabalho fiscal vencido sem reserva ativa, incluindo recuperação de
+reservas expiradas. `intervention` não é retomado automaticamente. Uma entrega
+ativa não impede acordar a fila fiscal. Sem trabalho ou sem configuração válida,
+não faz HTTP. O endpoint legado `/api/jobs/email` conserva seu segredo próprio e
+passa a acordar o executor unificado após responder202, com os limites, leases,
+provas fiscais, consentimento e transmissão única existentes. O Cron diário e a
+continuação autenticada são preservados. Aplicar este script operacional somente
+após o deploy desse endpoint; ele substitui o setup opcional antigo, cujo arquivo
+preexistente do usuário foi preservado.
+
+A confirmação de produção do relatório já inscreve a entrega atomicamente via
+`enqueue_report_fiscal_production`. O worker gera os documentos somente após
+comprovar autorização fiscal e materializa as entregas inscritas. O botão
+redundante “Preparar entrega de e-mails” foi removido. Não inscrever destinatários
+sem consentimento nem reenviar aceitação incerta; correção de e-mail inválido e
+nova tentativa de uma falha explícita continuam disponíveis como exceções.
+A nota avulsa conserva a escolha de envio e o destinatário confirmado.
+
+Validação sintética: teste do endpoint comprova autenticação, resposta202 antes
+do carregamento e acionamento do executor completo. PostgreSQL descartável testa
+10 cenários do tick, inclusive fila fiscal sem e-mails, nenhuma tarefa, lease
+ativo/expirado, intervenção, e-mail ativo, falta de segredo e permissões. HTTP
+nesse teste é uma função stub que conta chamadas, sem rede. O agendador fiscal
+existente continua passando seus testes de concorrência e continuação. Interface
+verifica ausência do botão de preparação e altura comum das ações restantes.
+Nenhum teste usa banco hospedado ou transmite notas/e-mails reais; a recuperação
+das operações reais já confirmadas é uma etapa administrativa separada.

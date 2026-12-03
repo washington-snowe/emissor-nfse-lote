@@ -755,9 +755,10 @@ try {
     const ids=await page.evaluate(()=>window.workflowUiTest.requestIds);assert.equal(ids[0],ids[1]);
     assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth));
     await page.goto(`${origin}/?screen=batch-tools`);
-    const actions=page.locator('.batch-actions .btn');assert.equal(await actions.count(),3);
+    const actions=page.locator('.batch-actions .btn');assert.equal(await actions.count(),2);
+    assert.equal(await page.getByRole("button",{name:/Preparar entrega/}).count(),0);
     const boxes=await actions.evaluateAll(els=>els.map(el=>({height:el.getBoundingClientRect().height,radius:getComputedStyle(el).borderRadius})));
-    assert.ok(boxes.every(b=>Math.abs(b.height-boxes[0].height)<1),'all three batch buttons have the same height');
+    assert.ok(boxes.every(b=>Math.abs(b.height-boxes[0].height)<1),'both batch buttons have the same height');
     assert.ok(boxes.every(b=>b.radius==='16px'));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.screenshot({path:path.join(root,`shots/reports/batch-actions-${width}.png`),fullPage:true});
