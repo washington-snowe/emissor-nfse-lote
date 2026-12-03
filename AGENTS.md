@@ -248,3 +248,12 @@ notas são locais à página carregada, com alcance explícito e limpeza dispon�
 Não gravar filtro/expansão em preferências de banco. Preview público continua
 capturado dos componentes compartilhados e dados sintéticos no build. Ver
 `docs/revisao-fiscal.md`. Nenhuma migração ou operação fiscal real usada na revisão.
+
+Otimização Next Performance: `src/app/mono-font.css` preserva DM Mono 400 e os
+Unicode ranges do Fontsource, mas referencia somente os dois WOFF2 originais.
+Outfit permanece intacta. Snapshot final `rex-font-20261203-final`: menos18.748 B
+na atribuição cliente deduplicada de assets; não confundir com JavaScript ou
+transferência inicial. Browsers modernos já usavam WOFF2, portanto não há ganho
+de latência comprovado. A tentativa de separar CSS global foi revertida porque
+não compensava o custo nas rotas do painel. Não reaplicar essa tentativa como se
+fosse uma mudança aceita. Evidências em `docs/auditorias/next-performance-20261203.md`.

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/outfit";
-import "@fontsource/dm-mono/400.css";
+import "./mono-font.css";
 import "./globals.css";
 import "./experience.css";
 import { siteOrigin, siteName } from "@/lib/seo";
