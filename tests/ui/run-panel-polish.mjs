@@ -92,11 +92,26 @@ try {
     assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth));
     assert.equal(await modal.locator('.review-note-row').count(),4);
     await page.screenshot({path:path.join(root,`shots/polish/review-${width}.png`),fullPage:true});
+    for(const variant of ['pending','complete','no-email','email-issue']){
+     await page.goto(origin+'/?screen=batch-summary&case='+variant);await page.locator('.batch-progress').waitFor();
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'summary has no document overflow');
+     const text=await page.locator('.batch-progress').innerText();
+     if(variant==='pending'){assert.match(text,/100 \/ 501/);assert.match(text,/400/);assert.match(text,/pendências/);}
+     if(variant==='complete'){assert.match(text,/14 \/ 14/);assert.match(text,/não comprova chegada/);}
+     if(variant==='no-email')assert.match(text,/não solicitado/);
+     if(variant==='email-issue')assert.match(text,/2 entregas precisam/);
+     if(variant==='pending')await page.screenshot({path:path.join(root,`shots/polish/batch-summary-${width}.png`),fullPage:true});
+    }
     console.log(`Panel polish ${width}px: real shared overview, truthful batch status, local page filters, empty/clear controls, review and no page overflow.`);
   }
   await page.goto(origin+'/?screen=overview&deadline=2026-12-04T03:00:00Z');
   await page.locator('.overview-dashboard').waitFor();
   assert.equal(await page.locator('.shopee-deadline-notice').count(),0);
+  await page.addInitScript(()=>{if(location.search.includes('fastpoll')){const original=window.setTimeout.bind(window);window.setTimeout=((fn,ms,...args)=>original(fn,ms>=8000?20:ms,...args));Object.defineProperty(document,'visibilityState',{get:()=>window.auditHidden?'hidden':'visible'});}});
+  await page.goto(origin+'/?screen=batch-summary&fastpoll');await page.waitForFunction(()=>window.workflowUiTest.refreshes>=10);
+  await page.evaluate(()=>window.auditHidden=true);const refreshes=await page.evaluate(()=>window.workflowUiTest.refreshes);await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>window.workflowUiTest.refreshes),refreshes,'hidden tab makes no network refresh');
+  await page.evaluate(()=>window.auditHidden=false);await page.waitForFunction(n=>window.workflowUiTest.refreshes>n,refreshes);
+  await page.goto(origin+'/?screen=batch-summary&case=complete&fastpoll');await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>window.workflowUiTest.refreshes??0),0,'completed batches stop polling');
   assert.deepEqual(errors,[]);
   assert.ok(requests.every(request=>request.method==="GET"),"visual review must never submit real actions");
 }finally{await browser?.close();if(server?.listening)await new Promise(resolve=>server.close(resolve));await rm(output,{recursive:true,force:true});}

@@ -1,0 +1,2 @@
+export const alertLabels:Record<string,string>={fiscal_stalled:'Fila de emissão sem avanço há pelo menos 15 minutos',email_failed:'Entregas de e-mail precisam de atenção',email_stalled:'Fila de e-mails sem avanço há pelo menos 15 minutos',payment_pending:'Confirmação de pagamento pendente há pelo menos 10 minutos'};
+export type BatchSummary={total:number;authorized:number;pending:number;attention:number;cancelled:number;emailRequested:boolean;emailAccepted:number;emailPending:number;emailAttention:number};

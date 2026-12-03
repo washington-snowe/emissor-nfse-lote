@@ -9,9 +9,12 @@ def run(*args,source=None):
 def sql(s):return run('exec','-i',name,'psql','-U','postgres','-v','ON_ERROR_STOP=1','-At',source=s)
 try:
  run('run','-d','--name',name,'-e','POSTGRES_HOST_AUTH_METHOD=trust',image)
- for _ in range(40):
-  try:sql('select 1');break
-  except subprocess.CalledProcessError:time.sleep(.25)
+ for _ in range(80):
+  try:
+   if run('exec',name,'cat','/proc/1/comm').strip()=='postgres':sql('select 1');break
+  except subprocess.CalledProcessError:pass
+  time.sleep(.25)
+ else:raise RuntimeError('Disposable PostgreSQL startup failed')
  sql("""create role anon;create role authenticated;create role service_role;
  create schema private;create schema vault;create schema net;create schema cron;
  create table public.fiscal_operations(id int,status text,next_run_at timestamptz);
@@ -48,6 +51,12 @@ try:
  sql("delete from vault.decrypted_secrets where name='nfse_email_worker_secret'")
  check(4)
  assert sql("select has_function_privilege('authenticated','private.tick_invoice_email()','execute')").strip()=='f'
+ sql("insert into vault.decrypted_secrets values('nfse_email_worker_secret',repeat('synthetic',8));")
+ sql("create or replace function net.http_post(url text,headers jsonb,body jsonb,timeout_milliseconds int) returns bigint language plpgsql as $$begin assert headers->>'x-rexnotas-monitor'='1';insert into private.calls default values;return 1;end$$;")
+ sql((root/'supabase/cron/operational-monitor.sql').read_text())
+ sql("update private.email_ready set ready=false;update public.fiscal_operations set status='intervention';select private.tick_operational_monitor();")
+ assert int(sql('select count(*) from private.calls').strip())==5
+ assert sql("select has_function_privilege('authenticated','private.tick_operational_monitor()','execute')").strip()=='f'
  print('Scheduler: 10 checks passed; fiscal-only, email-only, empty, active/expired leases, intervention, missing secret and permissions. No HTTP.')
 finally:
  subprocess.run(docker+['rm','-f',name],capture_output=True)

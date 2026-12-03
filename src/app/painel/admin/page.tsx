@@ -1,3 +1,4 @@
+import {alertLabels} from "@/lib/operational-alerts";
 import { PageHeader } from "@/components/page-header";
 import { FileCheck2, History, Search, Ticket, Users } from "lucide-react";
 import { WorkspaceShell } from "@/components/workspace";
@@ -15,12 +16,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const { admin, actor } = await requireRexAdmin();
   const { conta } = await searchParams;
   const query = typeof conta === "string" ? conta.trim().slice(0, 254) : "";
-  const { data, error } = await admin.rpc("rex_admin_dashboard", { p_actor: actor, p_search: query });
+  const [{data,error},alerts]=await Promise.all([admin.rpc("rex_admin_dashboard",{p_actor:actor,p_search:query}),admin.rpc("rex_operational_alerts",{p_actor:actor})]);
+  const incidents=(alerts.data??[]) as {kind:string;total:number;notification:string;first_seen_at:string}[];
   const dashboard = error ? null : data as Dashboard | null;
 
   return <WorkspaceShell active="admin">
     <div className="dashboard-content rex-admin">
-      <PageHeader title="Créditos de emissão" description="Libere notas gratuitas e acompanhe os saldos e o histórico." />
+      <PageHeader title="Administração" description="Acompanhe alertas operacionais e créditos de emissão." />
+      <section className="account-section"><h2>Alertas operacionais</h2>
+      {alerts.error?<p>Não foi possível carregar os alertas.</p>:incidents.length?incidents.map(a=><article className="admin-alert-row" key={a.kind}><div><h3>{alertLabels[a.kind]??'Ocorrência operacional'}</h3><p>{a.total} ocorrências · registrado em {date.format(new Date(a.first_seen_at))}</p></div><span className="small-status" data-tone="warning">{a.notification==='accepted'?'Aviso aceito pelo provedor':a.notification==='uncertain'?'Aceitação do aviso incerta':a.notification==='refused'?'Falha no envio do aviso':'Aviso pendente'}</span></article>):<p>Nenhum alerta aberto registrado. A verificação é automática a cada cinco minutos.</p>}
+      </section>
       {!dashboard ? <p className="field-error" role="alert">O painel não pôde carregar. Atualize a página para tentar de novo.</p> : <>
         <div className="rex-admin-metrics" aria-label="Resumo dos créditos">
           {[

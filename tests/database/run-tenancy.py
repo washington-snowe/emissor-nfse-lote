@@ -48,7 +48,7 @@ try:
     print("PostgreSQL", sql("show server_version;").strip())
     sql((ROOT / "tests/database/bootstrap.sql").read_text())
     for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
-        if migration.name.startswith("202612030030_"): continue
+        if migration.name >= "202612030030_": continue
         sql(migration.read_text())
     sql((ROOT / "tests/database/shopee-deadline-email.sql").read_text())
     print("Shopee reminder: expected audience, service-only reservation, duplicate prevention and expiry")
@@ -608,6 +608,25 @@ try:
     assert sql(f"select count(*)=1 and bool_and(status='owner_exempt' and subscription_id is null and unit_subcents=0) from private.billing_usage where operation_id='{paid_probe['operation']}';").strip()=='t'
     assert sql("select remaining=100 from private.note_credit_grants where reason='Owner concurrency synthetic';").strip()=='t'
     print('Owner billing concurrency: 8 simultaneous authorizations -> 1 exemption, no subscription/overage charge and no credit consumed (synthetic trigger probe)')
+    sql((ROOT / "supabase/migrations/202612030031_operational_alerts_batch_summary.sql").read_text())
+    monitor_result=sql((ROOT / "tests/database/operational-alerts.sql").read_text())
+    assert "MONITOR_OK" in monitor_result
+    print('Operational monitor: detection, deduplication, fenced notifications, recovery, ownership and complete batch counts passed')
+    sql("insert into private.operational_alerts(kind,total,state) values('fiscal_stalled',1,'open');")
+    def monitor_claim(_):
+        raw=sql("set role service_role;select public.claim_operational_alert();").strip()
+        return json.loads(raw) if raw else None
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        monitor_claims=[c for c in pool.map(monitor_claim,range(8)) if c]
+    assert len(monitor_claims)==1
+    job=monitor_claims[0]
+    def monitor_ack(_):
+        return sql(f"set role service_role;select public.finish_operational_alert('{job['kind']}','{job['token']}','accepted');").strip()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert list(pool.map(monitor_ack,range(8))).count('t')==1
+    print('Monitor concurrency: 8 claims -> 1 notification reservation; 8 finishes -> 1 acknowledgement (no provider)')
+
+
 
 finally:
     env.pop("POSTGRES_PASSWORD", None)

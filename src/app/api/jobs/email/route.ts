@@ -5,6 +5,10 @@ export const maxDuration=60;
 export const dynamic='force-dynamic';
 export async function POST(request:Request){
  if(!validWorkerAuthorization(request.headers.get('authorization'),process.env.EMAIL_WORKER_SECRET))return new NextResponse(null,{status:401});
+ if(request.headers.get('x-rexnotas-monitor')==='1'){
+  after(async()=>{try{const {monitorOperations}=await import('@/lib/operational-monitor');await monitorOperations();}catch{console.warn(JSON.stringify({event:'operational_monitor',outcome:'unavailable'}));}});
+  return NextResponse.json({accepted:true},{status:202,headers:{'Cache-Control':'no-store'}});
+ }
  const noticeDeadline=request.headers.get('x-rexnotas-shopee-deadline');
  if(noticeDeadline!==null){
   const user=request.headers.get('x-rexnotas-notice-user');

@@ -282,3 +282,19 @@ emissões/pagamentos reais. Ver `docs/acesso-pago-proprietario.md` e testes30.
 Confirmação administrativa30: aplicada e conferida no Supabase; não pedir nova
 execução. Binding exclusivo do proprietário verificado, isenção sem assinatura,
 oito triggers de acesso ativos e RPC/privilegios conferidos. Não repetir30.
+
+Alertas e resumo de lotes — migração31: monitor independente a cada cinco minutos,
+com endpoint autenticado e segredos de worker/Vault existentes. Avisos agregados
+somente ao proprietário verificado, sem documentos/dados de clientes. Produção:
+fila fiscal/entrega sem progresso15min, falhas de entrega; cobrança live com evento
+sem conclusão/pagamento sem acesso10min. GET Stripe limitado e vinculado à sessão;
+monitor não concede acesso nem cobra. Reserva e conclusão por token, lembretes6h,
+recusa30min, incerteza nunca repetida automaticamente. Resumo de lote usa RPC
+protegida por dono, sem limite500 nos totais, separando autorização de aceitação
+de e-mail. Polling local suspenso em abas ocultas/navegação, encerrado ao concluir;
+não persistir estado de interface. Ver `docs/alertas-resumo-lote.md`. Setup Cron31
+somente após migração e endpoint publicado; preservar worker30s já instalado.
+
+Migração31 aplicada administrativamente no Supabase: RLS privada, leitura direta
+negada, funções de monitor somente service_role, resumo só authenticated e binding
+único do administrador conferidos. Não pedir nova execução nem repetir31.

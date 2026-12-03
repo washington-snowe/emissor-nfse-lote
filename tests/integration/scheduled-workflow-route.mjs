@@ -12,6 +12,7 @@ try{
  globalThis.relayRouteHarness={afters:[],loads:0,calls:[]};
  process.env.EMAIL_WORKER_SECRET='synthetic-relay-secret-'.repeat(2);
  const virtual={
+  '@/lib/operational-monitor':`export async function monitorOperations(){globalThis.relayRouteHarness.monitored=(globalThis.relayRouteHarness.monitored??0)+1;}`,
   'next/server':`export const NextResponse=class extends Response{static json(value,options){return new Response(JSON.stringify(value),{...options,headers:{...options?.headers,'Content-Type':'application/json'}});}};export function after(fn){globalThis.relayRouteHarness.afters.push(fn);}`,
   '@/lib/queue-runner':`globalThis.relayRouteHarness.loads++;export async function processQueuedWork(...args){globalThis.relayRouteHarness.calls.push(args);return {processed:2,available:true};}`,
  };
@@ -22,5 +23,8 @@ try{
  assert.equal((await route.POST(request({remaining:500},'wrong'))).status,401);assert.equal(h.loads,0);
  const response=await route.POST(request({}));assert.equal(response.status,202);assert.equal(h.loads,0);assert.equal(h.calls.length,0);
  await h.afters[0]();assert.equal(h.loads,1);assert.deepEqual(h.calls,[[]],"scheduler wakes the complete durable workflow, not only email deliveries");
+ const monitorRequest=request({});monitorRequest.headers.set('x-rexnotas-monitor','1');
+ assert.equal((await route.POST(monitorRequest)).status,202);assert.equal(h.monitored??0,0);await h.afters[1]();assert.equal(h.monitored,1);assert.equal(h.calls.length,1,'monitor does not run fiscal jobs');
+ const invalid=request({},'wrong');invalid.headers.set('x-rexnotas-monitor','1');assert.equal((await route.POST(invalid)).status,401);assert.equal(h.afters.length,2);
  console.log('Scheduled workflow: rejects wrong secret, acknowledges before loading, wakes fiscal and email recovery through the unified runner. No external effects.');
 }finally{delete globalThis.relayRouteHarness;if(previous===undefined)delete process.env.EMAIL_WORKER_SECRET;else process.env.EMAIL_WORKER_SECRET=previous;await rm(temporary,{recursive:true,force:true});}
