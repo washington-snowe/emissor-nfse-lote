@@ -48,6 +48,7 @@ try:
     print("PostgreSQL", sql("show server_version;").strip())
     sql((ROOT / "tests/database/bootstrap.sql").read_text())
     for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
+        if migration.name.startswith("202612030030_"): continue
         sql(migration.read_text())
     sql((ROOT / "tests/database/shopee-deadline-email.sql").read_text())
     print("Shopee reminder: expected audience, service-only reservation, duplicate prevention and expiry")
@@ -585,6 +586,29 @@ try:
       select j->>'mode' from public.claim_fiscal_jobs_for_environment('production','{pc['tenant']}',1,true) j;
     """) == "reconcile", "Restore made an interrupted transmission eligible to send again"
     print("Recovery drill: pg_dump and pg_restore preserved report sources, document hashes, RLS, numbering and GET-only recovery (synthetic data, no Vault)")
+    sql((ROOT / "supabase/migrations/202612030030_paid_issuance_owner_access.sql").read_text())
+    paid_access = sql((ROOT / "tests/database/paid-issuance.sql").read_text())
+    assert "PAID_ACCESS_OK" in paid_access
+    print("Paid access: owner only, verified identities, paid subscription, no credit/trial/test bypass, expiry and DB transmission guards passed")
+    paid_probe = json.loads(sql("""
+      update auth.users set email='whashingtonexpedito@gmail.com',email_confirmed_at=now(),banned_until=null
+        where id='00000000-0000-4000-8000-000000000001';
+      insert into private.rex_admin(user_id,email) values('00000000-0000-4000-8000-000000000001','whashingtonexpedito@gmail.com');
+      create table public.test_owner_usage_probe(operation_id uuid,environment text,created_at timestamptz default now());
+      create trigger test_owner_usage_probe after insert on public.test_owner_usage_probe for each row execute function private.record_billable_authorization();
+      select jsonb_build_object('operation',o.id,'tenant',o.tenant_id) from public.fiscal_operations o
+        join public.tenants t on t.id=o.tenant_id where t.owner_user_id='00000000-0000-4000-8000-000000000001'
+        and o.environment='production' and not exists(select 1 from private.billing_usage u where u.operation_id=o.id) limit 1;
+    """).strip())
+    sql(f"insert into private.note_credit_grants(id,actor_id,tenant_id,quantity,remaining,reason) values(gen_random_uuid(),'00000000-0000-4000-8000-000000000001','{paid_probe['tenant']}',100,100,'Owner concurrency synthetic');")
+    def owner_usage_insert(_):
+        return sql(f"insert into public.test_owner_usage_probe(operation_id,environment) values('{paid_probe['operation']}','production');")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(owner_usage_insert,range(8)))
+    assert sql(f"select count(*)=1 and bool_and(status='owner_exempt' and subscription_id is null and unit_subcents=0) from private.billing_usage where operation_id='{paid_probe['operation']}';").strip()=='t'
+    assert sql("select remaining=100 from private.note_credit_grants where reason='Owner concurrency synthetic';").strip()=='t'
+    print('Owner billing concurrency: 8 simultaneous authorizations -> 1 exemption, no subscription/overage charge and no credit consumed (synthetic trigger probe)')
+
 finally:
     env.pop("POSTGRES_PASSWORD", None)
     if started:

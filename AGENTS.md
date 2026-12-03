@@ -268,3 +268,17 @@ editar a alteração preexistente em `invoice-email-worker.sql`. A inscrição d
 e-mail dos relatórios de produção já ocorre na confirmação SQL; botão redundante
 foi removido. Não converter status da fila em autorização sem recibo e não
 repetir POST de operação transmitida. Ver `docs/desempenho-fila-painel.md`.
+
+Acesso comercial: migração30 fixa o administrador ao e-mail verificado
+whashingtonexpedito@gmail.com e ao UUID privado existente. Só essa identidade tem
+emissão sem quantidade/cobrança por nota: novas autorizações usam owner_exempt.
+Outras contas precisam de assinatura live ativa no período e fatura efetivamente
+paga; trial, checkout, modo teste e créditos gratuitos não substituem plano.
+Barreiras de banco cobrem criação operacional e incremento da transmissão;
+Actions conferem acesso e proxy direciona contratação, preservando conta/histórico.
+Não remover guards fiscais, cobrar retroativamente o proprietário ou testar com
+emissões/pagamentos reais. Ver `docs/acesso-pago-proprietario.md` e testes30.
+
+Confirmação administrativa30: aplicada e conferida no Supabase; não pedir nova
+execução. Binding exclusivo do proprietário verificado, isenção sem assinatura,
+oito triggers de acesso ativos e RPC/privilegios conferidos. Não repetir30.

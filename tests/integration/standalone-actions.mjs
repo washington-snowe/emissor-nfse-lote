@@ -12,7 +12,7 @@ const configuration = { issuerMunicipality: "3550308", series: "1", simplesOptio
 const data = { amount: "12,34", competenceDate: "2026-11-29", reference: "synthetic-payment", commissionType: "Comissão sintética", recipient: { kind: "cnpj", document: "11222333000181", country: "BR", legalName: "Tomador sintético", email: "fixture@example.com" }, configuration };
 function reset() {
   const h = { authenticated: true, company: true, profileHash: "a".repeat(64), ready: true, schema: true, validXml: true, calls: [], reads: [], afters: [], queued: [], rows: [] };
-  h.client = { async rpc(name) { assert.equal(name, "production_report_status"); return { data: { ready: h.ready, danfseSource: "local_nt008" } }; }, from(table) {
+  h.client = { async rpc(name) { if(name==="rex_issuance_access")return {data:{allowed:h.issuanceAllowed!==false}}; assert.equal(name, "production_report_status"); return { data: { ready: h.ready, danfseSource: "local_nt008" } }; }, from(table) {
     const filters = [];
     return { select() { return this; }, eq(key, value) { filters.push([key, value]); return this; }, order() { return this; }, limit() { return this; }, async maybeSingle() {
       h.reads.push({ table, filters });
@@ -56,7 +56,7 @@ try {
   const { issueStandalone } = await import(pathToFileURL(file));
   const issue = form => issueStandalone(ids.company, ids.profile, "a".repeat(64), form);
   process.env.NFSE_PRODUCTION_ENABLED = "true";
-  for (const mutate of [h => { h.authenticated = false; }, h => { h.company = false; }, h => { h.profileHash = "b".repeat(64); }, h => { h.ready = false; }, h => { h.schema = false; }, h => { h.validXml = false; }]) {
+  for (const mutate of [h => { h.issuanceAllowed = false; }, h => { h.authenticated = false; }, h => { h.company = false; }, h => { h.profileHash = "b".repeat(64); }, h => { h.ready = false; }, h => { h.schema = false; }, h => { h.validXml = false; }]) {
     const h = reset(); mutate(h);
     try { assert.ok((await issue(request())).error); } catch (error) { assert.equal(error.message, "AUTH_REQUIRED"); }
     assert.equal(h.queued.length, 0); assert.equal(h.afters.length, 0);

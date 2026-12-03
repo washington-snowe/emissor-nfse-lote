@@ -41,6 +41,8 @@ export async function adjustQuickReviewValidity(importId:string,form:FormData):P
 }
 export async function confirmAndQueueQuickReview(importId:string,form:FormData):Promise<QuickSubmitResult>{
   const {context,client}=await requireWorkspace();
+  const access=await client.rpc("rex_issuance_access");
+  if(access.error||access.data?.allowed!==true)return {error:"Contrate um plano e aguarde a confirmação do pagamento para emitir notas."};
   const environment=selectedFiscalEnvironment(process.env);
   if((form.get('environment')??'homologation')!==environment)return {error:'O ambiente de emissão mudou. Atualize a revisão e confira novamente antes de confirmar.'};
   if(form.get("reviewed")!=="on")return {error:"Confirme que revisou as notas, o tomador e a competência exibidos."};

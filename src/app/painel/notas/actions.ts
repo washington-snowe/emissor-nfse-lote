@@ -16,6 +16,8 @@ function kick(tenant: string) {
 }
 export async function issueStandalone(companyId: string, profileId: string, profileHash: string, form: FormData): Promise<FiscalActionState> {
   const { client, context } = await requireWorkspace();
+  const access=await client.rpc("rex_issuance_access");
+  if(access.error||access.data?.allowed!==true)return {error:"Contrate um plano e aguarde a confirmação do pagamento para emitir notas."};
   const environment = selectedFiscalEnvironment(process.env);
   if (form.get("environment") !== environment || form.get("reviewed") !== "on") return { error: "Revise os dados e confirme a emissão no ambiente exibido." };
   const admin = createAdminClient();
@@ -54,7 +56,9 @@ export async function issueStandalone(companyId: string, profileId: string, prof
     success: result.data.duplicate ? "Esta solicitação já está no histórico. Abrimos a operação existente." : `Nota na fila de ${environment === "production" ? "produção" : "homologação"}. Acompanhe o resultado no histórico.` };
 }
 export async function enqueueReport(reviewId: string, sha256: string, requestId: string): Promise<FiscalActionState> {
-  const { context } = await requireWorkspace();
+  const { context,client } = await requireWorkspace();
+  const access=await client.rpc("rex_issuance_access");
+  if(access.error||access.data?.allowed!==true)return {error:"Contrate um plano e aguarde a confirmação do pagamento para emitir notas."};
   if(selectedFiscalEnvironment(process.env)==='production')return {error:'Abra a revisão do relatório para conferir e autorizar a emissão real deste lote.'};
   const admin = createAdminClient();
   if (!admin || !/^[0-9a-f-]{36}$/i.test(reviewId) || !/^[0-9a-f-]{36}$/i.test(requestId) || !/^[0-9a-f]{64}$/.test(sha256)) return { error: "Fila indisponível." };

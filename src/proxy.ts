@@ -28,6 +28,19 @@ export async function proxy(request: NextRequest) {
   try {
     // Refresh expiring tokens here. Protected routes verify identity with getUser before reading data.
     const { data: { session } } = await supabase.auth.getSession();
+    const path=request.nextUrl.pathname;
+    const accountRoute=path==="/painel/conta/assinatura"||path.startsWith("/painel/conta/assinatura/")||path==="/painel/conta/perfil"||path==="/painel/conta/login";
+    const historicalRoute=path==="/painel/notas"||path.startsWith("/painel/notas/documentos/")||path.startsWith("/painel/notas/lotes/");
+    if(session&&request.method==="GET"&&path.startsWith("/painel")&&!accountRoute&&!historicalRoute){
+      let entitled=false;
+      try{const access=await supabase.rpc("rex_issuance_access");entitled=!access.error&&access.data?.allowed===true;}catch{/* A failed access check never grants use. */}
+      if(!entitled){
+        const destination=request.nextUrl.clone();destination.pathname="/painel/conta/assinatura";destination.search="?acesso=plano";
+        const paywall=NextResponse.redirect(destination);
+        for(const cookie of response.cookies.getAll())paywall.cookies.set(cookie);
+        paywall.headers.set("Cache-Control","private, no-store");return paywall;
+      }
+    }
     if (session && !request.cookies.has(sessionCookiePolicyMarker)) {
       // Reapply secure cookie attributes without using the cookie as authorization.
       const maxAge = 400 * 24 * 60 * 60;
