@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getWorkspaceData } from "@/lib/workspace-data";
 import { WorkspaceShell } from "@/components/workspace";
-import { DashboardHome, DashboardOverview } from "@/components/dashboard-home";
+import { DashboardHome, DashboardOverview, ShopeeDeadlineBanner } from "@/components/dashboard-home";
+import { shopeeDeadlineNotice } from "@/lib/shopee-deadline";
 import { workspaceDestination } from "@/lib/workspace-navigation";
 import { overviewMonth, overviewSampleSize, type OverviewNote } from "@/lib/dashboard-overview";
 
@@ -48,11 +49,13 @@ export default async function Dashboard({ searchParams }: {
   const { status, empresa } = await searchParams;
   const workspace = await getWorkspaceData(empresa);
   const { selected } = workspace;
+  const notice = selected ? shopeeDeadlineNotice() : null;
   const data = selected && loadOverview(workspace, selected.id);
   return <WorkspaceShell companyId={selected?.id}>
     <DashboardHome companyName={selected?.legal_name} hasCompany={Boolean(selected)}
       importHref={selected ? workspaceDestination("imports", selected.id) : "/painel/empresas/nova"}>
       {status === "logout-error" && <p className="field-error" role="alert">Não foi possível encerrar a sessão. Tente novamente.</p>}
+      {notice && <ShopeeDeadlineBanner notice={notice} standaloneHref={workspaceDestination("standalone", selected?.id)} />}
       {data && <Suspense fallback={<div className="workspace-loading-surface skeleton" role="status"><span className="sr-only">Carregando resumo…</span></div>}>
         <OverviewContent data={data} month={overviewMonth()} notesHref={workspaceDestination("invoices", selected?.id)} />
       </Suspense>}

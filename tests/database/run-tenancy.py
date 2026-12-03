@@ -49,6 +49,8 @@ try:
     sql((ROOT / "tests/database/bootstrap.sql").read_text())
     for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
         sql(migration.read_text())
+    sql((ROOT / "tests/database/shopee-deadline-email.sql").read_text())
+    print("Shopee reminder: expected audience, service-only reservation, duplicate prevention and expiry")
     diagnostic = sql((ROOT / "supabase/diagnostics/standalone-status.sql").read_text()).strip()
     assert diagnostic == "t|t|t|t|t|t|t|t", "Standalone migration diagnostic differs from the applied migration"
     print("Standalone migration metadata diagnostic: all 8 checks passed")

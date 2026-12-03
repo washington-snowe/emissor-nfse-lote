@@ -63,7 +63,11 @@ try {
   page.on("request", request => requests.push({ method: request.method(), url: request.url() }));
   for(const width of [1440,820,390,320]){
     await page.emulateMedia({reducedMotion:"reduce"});await page.setViewportSize({width,height:1000});
-    await page.goto(origin+'/?screen=overview');await page.locator('.overview-dashboard').waitFor();await page.evaluate(()=>document.fonts.ready);
+    await page.goto(origin+'/?screen=overview&deadline=2026-12-03T12:00:00Z');await page.locator('.overview-dashboard').waitFor();await page.evaluate(()=>document.fonts.ready);
+    const deadline = page.getByRole('region',{name:'Comissão da Shopee: confira o prazo da sua nota'});
+    assert.match(await deadline.innerText(),/03\/12\/2026/);
+    assert.equal(await deadline.getByRole('link',{name:'Emitir nota avulsa'}).getAttribute('href'),'/painel/notas/nova?empresa=test-company');
+    assert.match(await deadline.getByRole('link',{name:'Como enviar o PDF'}).getAttribute('href'),/^https:\/\/help\.shopee\.com\.br/);
     assert.equal(await page.getByRole('heading',{name:'Últimos lotes',exact:true}).count(),1);
     assert.match(await page.locator('.overview-batch-row').innerText(),/Autorizadas/);
     assert.match(await page.locator('.overview-batch-row').innerText(),/2500 notas/);
@@ -90,6 +94,9 @@ try {
     await page.screenshot({path:path.join(root,`shots/polish/review-${width}.png`),fullPage:true});
     console.log(`Panel polish ${width}px: real shared overview, truthful batch status, local page filters, empty/clear controls, review and no page overflow.`);
   }
+  await page.goto(origin+'/?screen=overview&deadline=2026-12-04T03:00:00Z');
+  await page.locator('.overview-dashboard').waitFor();
+  assert.equal(await page.locator('.shopee-deadline-notice').count(),0);
   assert.deepEqual(errors,[]);
   assert.ok(requests.every(request=>request.method==="GET"),"visual review must never submit real actions");
 }finally{await browser?.close();if(server?.listening)await new Promise(resolve=>server.close(resolve));await rm(output,{recursive:true,force:true});}

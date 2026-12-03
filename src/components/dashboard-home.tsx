@@ -18,6 +18,19 @@ export function DashboardHome({ companyName, importHref, hasCompany = true, chil
   </div>;
 }
 
+export function ShopeeDeadlineBanner({ notice, standaloneHref }: {
+  notice: { title: string; message: string; instructions: string }; standaloneHref: string;
+}) {
+  return <section className="save-notice shopee-deadline-notice" data-tone="warning" aria-labelledby="shopee-deadline-title">
+    <h2 id="shopee-deadline-title">{notice.title}</h2>
+    <p>{notice.message}</p>
+    <div>
+      <Link className="text-link" href={standaloneHref} prefetch={false}>Emitir nota avulsa</Link>
+      <a className="text-link" href={notice.instructions}>Como enviar o PDF</a>
+    </div>
+  </section>;
+}
+
 export function DashboardOverview({ totals, notes, month, notesHref, totalsUnavailable = false, notesUnavailable = false, batches, batchesUnavailable=false }: {
   totals: Record<string, number>; notes: OverviewNote[]; month: string; notesHref: string;
   totalsUnavailable?: boolean; notesUnavailable?: boolean; batches?:{id:string;origin:string;environment:string;created_at:string;total:number;authorized:number;running:number;attention:number;fileName?:string|null}[]; batchesUnavailable?:boolean;
