@@ -11,6 +11,7 @@ import { rememberedEmailCookie, validateEmail } from "@/lib/auth-validation";
 const copy = {
   login: { title: "Entre no RexNotas", description: "Suas notas, relatórios e emissões em um só lugar." },
   signup: { title: "Criar conta", description: "Use seu e-mail e telefone para criar sua conta." },
+  resend: { title: "Reenviar confirmação", description: "Informe o e-mail que você usou para criar a conta." },
   recover: { title: "Recuperar senha", description: "Informe o e-mail que você usa para entrar no Rex." },
   reset: { title: "Redefinir senha", description: "Escolha uma nova senha para sua conta." },
 };
@@ -34,7 +35,8 @@ export async function AuthPage({ mode, ready, status, referral, selection }: {
           <p>{money(planPrice(selection.plan, selection.cadence))} por {selection.cadence === "annual" ? "ano" : "mês"}. Você confirma a contratação na próxima etapa.</p>
           <Link className="text-link" href="/#planos">Alterar plano</Link>
         </div>}
-        {mode === "login" && status === "confirmation-error" && <p className="field-error" role="alert">Não foi possível confirmar o acesso. Abra o link mais recente no navegador em que você fez o cadastro.</p>}
+        {mode === "login" && status === "confirmation-error" && <p className="field-error" role="alert">Não foi possível confirmar o acesso. Se o link for antigo, abra-o no navegador em que você fez o cadastro ou <Link className="text-link" href="/reenviar-confirmacao">peça um novo link</Link>.</p>}
+        {mode === "resend" && status === "link-invalido" && <p className="field-error" role="alert">Este link expirou, já foi usado ou é inválido. Solicite um novo abaixo.</p>}
         {mode === "login" && status === "password-reset" && <p className="form-success" role="status">Senha redefinida. Entre com a nova senha.</p>}
         {mode === "recover" && status === "link-invalido" && <p className="field-error" role="alert">O link é inválido ou expirou. Solicite outro e abra no mesmo navegador.</p>}
         {ready ? <AuthForm mode={mode} referral={referral} selection={selection} initialEmail={initialEmail} /> : <div role="status" className="save-notice">

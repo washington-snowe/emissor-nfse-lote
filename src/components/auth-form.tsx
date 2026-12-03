@@ -4,13 +4,14 @@ import Link from "next/link";
 import { ActionLabel } from "@/components/action-label";
 import { useActionState, useEffect, useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
-import { requestPasswordRecovery, resetPassword, signIn, signUp } from "@/app/auth/actions";
+import { requestPasswordRecovery, resendSignupConfirmation, resetPassword, signIn, signUp } from "@/app/auth/actions";
 import type { AuthState } from "@/lib/auth-validation";
 import { planSelectionHref, type PlanSelection } from "@/lib/billing/plan-selection";
 
 const actions = {
   login: { submit: signIn, label: "Entrar", loading: "Entrando no Rex…" },
   signup: { submit: signUp, label: "Criar conta", loading: "Criando sua conta…" },
+  resend: { submit: resendSignupConfirmation, label: "Reenviar confirmação", loading: "Solicitando novo link…" },
   recover: { submit: requestPasswordRecovery, label: "Enviar link de recuperação", loading: "Solicitando link de recuperação…" },
   reset: { submit: resetPassword, label: "Salvar nova senha", loading: "Salvando a nova senha…" },
 };
@@ -51,7 +52,7 @@ export function AuthForm({ mode, referral, selection, initialEmail }: { mode: Au
           aria-invalid={!!state.fields?.phone} aria-describedby={state.fields?.phone ? "phone-error" : undefined} />
         {state.fields?.phone && <p id="phone-error" className="field-error">{state.fields.phone}</p>}
       </div>}
-      {mode !== "recover" && <div className="field">
+      {mode !== "recover" && mode !== "resend" && <div className="field">
         <div className="auth-password-heading"><label htmlFor="password">{mode === "reset" ? "Nova senha" : "Senha"}</label>
           {mode === "login" && <Link className="text-link" href="/recuperar-senha">Esqueci minha senha</Link>}
         </div>
@@ -84,6 +85,7 @@ export function AuthForm({ mode, referral, selection, initialEmail }: { mode: Au
     <p key={state.error || state.success || "pending"} className={pending ? "sr-only" : state.success ? "form-success motion-feedback" : "field-error motion-feedback"} role="status">
       {pending ? loading : state.error || state.success}
     </p>
+    {mode === "signup" && state.success && <p><Link className="text-link" href="/reenviar-confirmacao">Reenviar confirmação</Link></p>}
     <p className="auth-switch">
       {mode === "login" ? "Primeiro acesso? " : mode === "signup" ? "Já tem uma conta? " : ""}
       <Link className="text-link" href={planSelectionHref(mode === "login" ? "/criar-conta" : "/entrar", selection)}>

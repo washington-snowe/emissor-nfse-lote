@@ -22,7 +22,8 @@ const config: NextConfig = {
           },
         ],
       },
-      ...["/painel/:path*", "/prototipo/:path*", "/entrar", "/criar-conta", "/recuperar-senha/:path*", "/verificar-acesso", "/auth/:path*", "/api/:path*"].map(source => ({
+      { source: "/confirmar-cadastro", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }] },
+      ...["/confirmar-cadastro", "/reenviar-confirmacao", "/painel/:path*", "/prototipo/:path*", "/entrar", "/criar-conta", "/recuperar-senha/:path*", "/verificar-acesso", "/auth/:path*", "/api/:path*"].map(source => ({
         source,
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
       })),

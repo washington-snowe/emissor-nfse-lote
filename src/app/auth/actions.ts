@@ -8,6 +8,7 @@ import { clearRecoverySession, createSupabaseClient } from "@/lib/supabase/serve
 import { getSiteOrigin } from "@/lib/config";
 import { accountPhoneMetadata, rememberedEmailCookie, validateCredentials, validateEmail, validateNewPassword, validateSignupPhone, type AuthState } from "@/lib/auth-validation";
 import { sessionCookieOptions } from "@/lib/supabase/session-cookies";
+import { validSignupConfirmationToken } from "@/lib/signup-confirmation";
 import { planSelectionCookie, planSelectionHref, readPlanSelection } from "@/lib/billing/plan-selection";
 
 async function saveRememberedEmail(form: FormData, email: string) {
@@ -86,7 +87,7 @@ export async function signUp(
     const { data, error } = await supabase.auth.signUp({
       email: input.email,
       password: input.password,
-      options: { emailRedirectTo: `${origin}/auth/callback`, data: { [accountPhoneMetadata]: phone } },
+      options: { emailRedirectTo: `${origin}/auth/callback`, data: { [accountPhoneMetadata]: phone, ...(selection && { rex_signup_plan: selection.plan.code, rex_signup_cycle: selection.cadence }) } },
     });
     if (error)
       return {
@@ -107,7 +108,7 @@ export async function signUp(
       });
       return {
         success:
-          "Se o cadastro estiver disponível para este e-mail, você receberá as instruções para confirmar o acesso.",
+          "Se o cadastro estiver disponível para este e-mail, você receberá um link para confirmar o acesso. Não chegou? Você pode pedir outro link.",
       };
     }
   } catch {
@@ -117,6 +118,46 @@ export async function signUp(
     };
   }
   redirect(selection ? planSelectionHref("/painel/conta/assinatura", selection) : "/painel");
+}
+
+export async function resendSignupConfirmation(_previous: AuthState, form: FormData): Promise<AuthState> {
+  const email = validateEmail(form.get("email"));
+  if (!email) return { fields: { email: "Informe um e-mail válido." } };
+  const unavailable = { error: "Não foi possível solicitar um novo link agora. Tente novamente em instantes." };
+  try {
+    const supabase = await createSupabaseClient();
+    const origin = getSiteOrigin(process.env);
+    if (!supabase || !origin) return unavailable;
+    const { error } = await supabase.auth.resend({
+      type: "signup", email, options: { emailRedirectTo: `${origin}/auth/callback` },
+    });
+    if (error && (!error.status || error.status >= 500)) return unavailable;
+    // Use the same response for existing, confirmed and unknown addresses.
+    // Provider rate limits remain in force; no retry is attempted here.
+    return { success: "Se houver um cadastro pendente para este e-mail, enviaremos um novo link. Confira também a pasta de spam." };
+  } catch {
+    return unavailable;
+  }
+}
+
+export async function confirmSignupLink(form: FormData) {
+  const token = form.get("token_hash");
+  let destination = "/reenviar-confirmacao?status=link-invalido";
+  if (validSignupConfirmationToken(token)) {
+    try {
+      const supabase = await createSupabaseClient();
+      if (supabase) {
+        const { data, error } = await supabase.auth.verifyOtp({ token_hash: token, type: "email" });
+        if (!error && data.user?.email_confirmed_at && data.session) {
+          // Metadata is only a checkout suggestion, never billing entitlement.
+          const selection = readPlanSelection(data.user.user_metadata?.rex_signup_plan, data.user.user_metadata?.rex_signup_cycle);
+          destination = selection ? planSelectionHref("/painel/conta/assinatura", selection) : "/painel";
+          await completeReferral().catch(() => undefined);
+        }
+      }
+    } catch { /* Never return provider errors or tokens to the browser. */ }
+  }
+  redirect(destination);
 }
 
 export async function requestPasswordRecovery(_previous: AuthState, form: FormData): Promise<AuthState> {
