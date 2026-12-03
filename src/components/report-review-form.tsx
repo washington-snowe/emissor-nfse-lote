@@ -11,11 +11,11 @@ import type { ReviewState } from "@/app/painel/importacoes/review-actions";
 export { PersonFields, personFromForm } from "./person-fields";
 
 export function ReportReviewForm({ candidates, version = 0, initial, defaults, previewOnly = false, rowLayout = false, preparedRows = [], issues = [], emailRoutes,
-  onEdit, onPreviewStart, formRef, foreignForAll, currency, needsIntermediary, action }: {
+  onEdit, onPreviewStart, formRef, formId, externalSubmit=false, foreignForAll, currency, needsIntermediary, action }: {
   candidates: ReviewCandidate[]; version?: number; foreignForAll: boolean; currency?: string; needsIntermediary: boolean;
   initial?: ReviewSnapshot | ReviewPreview; defaults?: QuickReviewInput; previewOnly?: boolean; rowLayout?: boolean;
   preparedRows?: number[]; issues?: ReviewIssue[]; emailRoutes?: { email?: string; reason?: string }[];
-  onEdit?: () => void; onPreviewStart?: () => void; formRef?: Ref<HTMLFormElement>;
+  onEdit?: () => void; onPreviewStart?: () => void; formRef?: Ref<HTMLFormElement>; formId?:string; externalSubmit?:boolean;
   action: (previous: ReviewState, form: FormData) => Promise<ReviewState>;
 }) {
   const [choice, setChoice] = useState(initial?.recipientChoice ?? defaults?.recipientChoice ?? "");
@@ -53,7 +53,7 @@ export function ReportReviewForm({ candidates, version = 0, initial, defaults, p
     <PersonFields prefix={`row-${candidate.row}`} initial={candidate.person} foreignAmount={candidate.foreignAmount}
       foreignForAll={foreignForAll || Boolean(intermediary && intermediaryCountry && intermediaryCountry !== "BR")} currency={currency} />
   </>;
-  return <form ref={formRef} noValidate={rowLayout} className={`company-form fiscal-profile-form${rowLayout ? " review-lines-form" : ""}`} onChangeCapture={() => { setValidationError(""); onEdit?.(); }}
+  return <form id={formId} ref={formRef} noValidate={rowLayout} className={`company-form fiscal-profile-form${rowLayout ? " review-lines-form" : ""}`} onChangeCapture={() => { setValidationError(""); onEdit?.(); }}
     onInvalidCapture={event => {
       // Validation runs before submit. Reveal only the first invalid field and
       // wait for the disclosure layout so a closed row cannot trap browser focus.
@@ -106,7 +106,7 @@ export function ReportReviewForm({ candidates, version = 0, initial, defaults, p
     {validationError && <p className="form-error" role="alert">{validationError}</p>}
     {state.error && <div className="form-error" role="alert"><p>{state.error}</p>{state.issues?.length ? <ul>{state.issues.slice(0, 30).map((issue, index) => <li key={index}>{issue.row ? `Linha ${issue.row}: ` : ""}{reviewIssueMessage(issue)}</li>)}</ul> : null}</div>}
     {state.success && <p className="save-notice" role="status">{state.success}</p>}
-    <div className="review-update"><button className="btn btn--secondary" type="submit" disabled={pending || !choice} aria-busy={pending}><ActionLabel pending={pending} idle={previewOnly ? "Atualizar prévia" : "Preparar prévia das notas"} busy="Conferindo a revisão…" /></button>
+    <div className="review-update">{!externalSubmit&&<button className="btn btn--secondary" type="submit" disabled={pending || !choice} aria-busy={pending}><ActionLabel pending={pending} idle={previewOnly ? "Atualizar prévia" : "Preparar prévia das notas"} busy="Conferindo a revisão…" /></button>}
       <p className="field-hint">{previewOnly ? "Atualizar a prévia não confirma a revisão nem envia notas." : "Preparar salva a revisão e valida o formato. A prévia será exclusivamente de homologação; nenhuma nota será transmitida."}</p></div>
   </form>;
 }

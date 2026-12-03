@@ -35,7 +35,7 @@ async function NotesContent({ data, companyId, page }: { data: ReturnType<typeof
       <FiscalRefresh waiting={operations.some(operation => ["queued", "preparing", "sending", "reconciling", "uncertain"].includes(operation.status))} />
     </div>
     {error ? <p className="save-notice" role="status">As notas estão temporariamente indisponíveis. Atualize o histórico para tentar novamente.</p> :
-      operations.length ? <FiscalOperationList operations={operations} /> :
+      operations.length ? <FiscalOperationList operations={operations} filterable /> :
         <EmptyState icon={<FileText size={24} aria-hidden="true" />} title={page > 1 ? "Sem resultados nesta página" : "Nenhuma emissão"}>
           {page > 1 ? "Volte à página anterior para ver as notas." : "Importe o relatório da Shopee para preparar um lote."}
         </EmptyState>}

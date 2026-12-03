@@ -91,10 +91,10 @@ export function WorkspaceShell({ email, name, active = "overview", companies = [
   const navigation = <nav aria-label="Navegação principal" className="workspace-navigation">
     {navigate("overview", "Início", House)}
     {navigate("invoices", "Notas", FileText)}
-    {sections.map(({ label, items, Icon }) => <details className="workspace-nav-group" key={label} open={items.some(item => item.area === active)}>
+    {sections.map(({ label, items, Icon }) => <div className="workspace-nav-section-group" key={label}>{label==="Empresa"&&<span className="workspace-nav-heading">Configurações</span>}<details className="workspace-nav-group" key={label} open={items.some(item => item.area === active)}>
       <summary><Icon size={18} aria-hidden="true" /><span>{label}</span><ChevronDown size={15} aria-hidden="true" /></summary>
       <div className="workspace-nav-children">{items.map(({ area, label, Icon }) => navigate(area, label, Icon))}</div>
-    </details>)}
+    </details></div>)}
     {canAdmin && <div className="workspace-nav-section">{navigate("admin", "Administração", Ticket)}</div>}
     {support && <div className="workspace-nav-section"><span className="workspace-nav-heading">Suporte</span>
       <a href={support.href} className="workspace-nav-link"><MessageCircle size={18} aria-hidden="true" /><span>{support.label}</span></a>

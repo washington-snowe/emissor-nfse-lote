@@ -132,3 +132,36 @@ parcial, consentimento, XSD, sessão, tenant, exclusão e recuperação da inscr
 de e-mail. UI cobre desktop e celular, inclusive 320 px, com atualização sem
 emissão, consentimento renovado, campos exatos, confirmação de exclusão e controles
 alinhados. Nenhuma nota, mensagem ou cobrança real é gerada por esses testes.
+
+## Polish aprovado do painel — 02/12/2026
+
+A primeira proposta visual de Início, Notas, revisão e mobile foi a preferida
+pelo usuário e autorizada para implementação. O rascunho posterior não foi
+publicado; as capturas originais serviram como referência desta implementação. A aplicação mantém Outfit, branco e cinza neutro, ações principais em preto e estados fiscais com cores atenuadas.
+Métricas foram agrupadas sem cartões individuais; gráfico e tabela conservam
+os dados reais e deixam visível seu alcance. O bloco Últimos lotes lê somente
+os três lotes mais recentes da empresa da sessão, com filtro explícito de tenant
+e empresa, contagens agregadas por situação e relações protegidas por RLS.
+As contagens não carregam todas as notas e não são truncadas pela paginação de
+registros. O nome do arquivo vem da importação vinculada; quando o RLS não o
+disponibiliza, usa “Emissão em lote”. Autorização é apresentada
+como estado fiscal; não significa entrega de e-mail.
+
+A busca e os botões de situação filtram somente as notas já carregadas na página,
+com esse alcance indicado no campo e no contador. Não são busca global de todo
+o histórico. Limpar restaura a lista, inclusive linhas canceladas; filtrar não
+remove registros nem altera operações. Expansão, correção, retomada e downloads
+mantêm os componentes existentes. Estados de filtro são locais ao componente e
+não geram escrita no banco. O popup conserva validações, seleção parcial e
+consentimento, com tipografia menor e ações alinhadas no desktop/mobile. O
+botão Atualizar prévia no rodapé pertence explicitamente ao formulário de
+edição via atributo `form`; o formulário de confirmação conserva seu próprio
+submit e exige o consentimento atualizado. Os testes verificam que atualizar
+a prévia não confirma ou enfileira notas.
+
+O preview público do painel é regenerado dos mesmos componentes no build, com
+dados sintéticos, inclusive para o novo bloco de lotes. Testes de UI em
+1440/820/390/320 px cobrem filtros, limpeza, lista vazia, alcance, ausência de
+efeitos fiscais, estados e overflow. A suíte completa de relatório/revisão,
+unitários, TypeScript, lint e build passaram. Não há migração nova ou alteração
+no processamento, assinatura, consumo ou envio de documentos nesta mudança.

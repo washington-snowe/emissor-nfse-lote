@@ -23,7 +23,10 @@ createRoot(document.getElementById("root")!).render(
     companies={[{ id: companyId, legal_name: "Empresa de demonstração", cnpj: "11222333000181" }]} companyId={companyId}>
     <DashboardHome companyName="Empresa de demonstração" importHref="/painel/importacoes">
       <DashboardOverview totals={{ authorized: 328, queued: 12, preparing: 3, uncertain: 4, rejected: 2, cancelled: 1 }}
-        notes={recent} month={month} notesHref="/painel/notas" />
+        batches={[
+          {id:'demo-batch-1',origin:'report',environment:'production',created_at:month+'-01T12:00:00Z',total:38,authorized:38,running:0,attention:0,fileName:'Relatório Shopee.csv'},
+          {id:'demo-batch-2',origin:'report',environment:'production',created_at:month+'-01T10:00:00Z',total:2,authorized:1,running:1,attention:0,fileName:'Comissões Shopee.csv'},
+        ]} notes={recent} month={month} notesHref="/painel/notas" />
     </DashboardHome>
   </WorkspaceShell>,
 );

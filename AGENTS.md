@@ -237,3 +237,14 @@ somente de leitura por intenção, com limite/TTL locais. Botões trocam texto p
 spinner, mantendo caixa e raio. `docs/desempenho-fila-painel.md` descreve limites e
 validação sintética; não afirmar aceleração percentual real da SEFIN a partir
 do benchmark local. Nenhuma migração ou transmissão real foi usada para testar.
+
+Polish visual de 02/12/2026: usuário preferiu a primeira proposta apresentada
+por prints e autorizou sua implementação; rascunho posterior não publicado. Manter
+métricas agrupadas, superfícies neutras, tabelas e popup de revisão consistentes.
+Últimos lotes lê três registros próprios (tenant/empresa/RLS) e contagens
+agregadas por estado fiscal, sem carregar milhares de operações; não rotular
+autorização como e-mail entregue. Filtros/busca na lista de
+notas são locais à página carregada, com alcance explícito e limpeza disponível.
+Não gravar filtro/expansão em preferências de banco. Preview público continua
+capturado dos componentes compartilhados e dados sintéticos no build. Ver
+`docs/revisao-fiscal.md`. Nenhuma migração ou operação fiscal real usada na revisão.

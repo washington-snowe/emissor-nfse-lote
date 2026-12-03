@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, FileText } from "lucide-react";
+import { ArrowRight, FileText, FileSpreadsheet } from "lucide-react";
 import { EmptyState, PageHeader } from "@/components/page-header";
 import { money } from "@/lib/billing/catalog";
 import { operationStatus, formatFiscalBrl } from "@/lib/nfse/status";
@@ -10,7 +10,7 @@ export function DashboardHome({ companyName, importHref, hasCompany = true, chil
   companyName?: string; importHref: string; hasCompany?: boolean; children: ReactNode;
 }) {
   return <div className="dashboard-content overview-page">
-    <PageHeader title="Início" description={companyName ?? "Cadastre sua empresa para emitir suas primeiras notas."}
+    <PageHeader title="Início" description={companyName ? "Suas emissões e o que precisa da sua atenção." : "Cadastre sua empresa para emitir suas primeiras notas."}
       actions={<Link className="btn btn--primary" prefetch={false} href={importHref}>
         {hasCompany ? "Importar relatório" : "Cadastrar empresa"} <ArrowRight size={16} aria-hidden="true" />
       </Link>} />
@@ -18,24 +18,25 @@ export function DashboardHome({ companyName, importHref, hasCompany = true, chil
   </div>;
 }
 
-export function DashboardOverview({ totals, notes, month, notesHref, totalsUnavailable = false, notesUnavailable = false }: {
+export function DashboardOverview({ totals, notes, month, notesHref, totalsUnavailable = false, notesUnavailable = false, batches, batchesUnavailable=false }: {
   totals: Record<string, number>; notes: OverviewNote[]; month: string; notesHref: string;
-  totalsUnavailable?: boolean; notesUnavailable?: boolean;
+  totalsUnavailable?: boolean; notesUnavailable?: boolean; batches?:{id:string;origin:string;environment:string;created_at:string;total:number;authorized:number;running:number;attention:number;fileName?:string|null}[]; batchesUnavailable?:boolean;
 }) {
   const summary = overviewSummary(totals, notes, month);
   const maxCents = summary.months.reduce((max, item) => item.cents > max ? item.cents : max, 1n);
   return <div className="overview-dashboard">
+    <div className="overview-scope"><span>Visão geral · todos os ambientes</span><Link href={notesHref} prefetch={false} className="btn btn--secondary">Histórico <ArrowRight size={14} aria-hidden="true"/></Link></div>
     {totalsUnavailable ? <p className="save-notice" role="status">O resumo está temporariamente indisponível. Atualize a página para tentar novamente.</p> :
       <dl className="overview-metrics" aria-label="Situação das notas da empresa">
         {summary.groups.slice(0, 3).map(group => <div key={group.label}>
           <dt><span className="overview-dot" data-tone={group.tone} /><span>{group.label}</span></dt>
           <dd>{group.value.toLocaleString("pt-BR")}</dd>
-          <span className="overview-metric-help">Todos os ambientes</span>
+          <span className="overview-metric-help">{group.tone==="success"?"Notas concluídas":group.tone==="info"?"Aguardando conclusão":"Requerem revisão"}</span>
         </div>)}
       </dl>}
     <div className="overview-charts">
       <section className="overview-chart" aria-labelledby="overview-values-title">
-        <header><div><h2 id="overview-values-title">Valor por competência</h2><p>Produção · autorizações entre as últimas {overviewSampleSize} emissões</p></div>
+        <header><div><h2 id="overview-values-title">Valor por competência</h2><p>Últimos seis meses · produção</p></div>
           {!notesUnavailable && <strong className="overview-chart-total">{money(summary.recentCents)}</strong>}
         </header>
         {notesUnavailable ? <p className="overview-empty-chart">Não foi possível carregar os valores. Tente novamente em instantes.</p> :
@@ -45,18 +46,16 @@ export function DashboardOverview({ totals, notes, month, notesHref, totalsUnava
               <div className="overview-bar-track"><span className="overview-bar" style={{ height: `${Number(item.cents * 10000n / maxCents) / 100}%` }} /></div>
               <span className="overview-bar-month">{item.label}</span>
             </div>)}
-          </div><p className="overview-chart-caption">Últimos seis meses. Valores de notas autorizadas em produção, conforme a competência.</p></>}
+          </div><p className="overview-chart-caption">Valores autorizados em produção entre as últimas {overviewSampleSize} emissões, por competência.</p></>}
       </section>
-      <section className="overview-chart" aria-labelledby="overview-status-title">
-        <header><div><h2 id="overview-status-title">Situação das emissões</h2><p>Histórico completo · todos os ambientes</p></div></header>
-        {totalsUnavailable ? <p className="overview-empty-chart">O resumo está temporariamente indisponível.</p> :
-          <><div className="overview-distribution" role="img" aria-label={summary.groups.map(group => `${group.label}: ${group.value}`).join(". ")}>
-            {summary.groups.filter(group => group.value > 0).map(group => <span key={group.label} data-tone={group.tone} style={{ flexGrow: group.value }} />)}
-          </div>
-          <dl className="overview-status-list">{summary.groups.map(group => <div key={group.label}>
-            <dt><span className="overview-dot" data-tone={group.tone} /><span>{group.label}</span></dt><dd>{group.value.toLocaleString("pt-BR")}</dd>
-          </div>)}</dl>
-          <p className="overview-chart-caption">{summary.total.toLocaleString("pt-BR")} {summary.total === 1 ? "emissão" : "emissões"} no total</p></>}
+      <section className="overview-chart overview-batches" aria-labelledby="overview-status-title">
+        <header><div><h2 id="overview-status-title">Últimos lotes</h2></div><Link className="text-link" prefetch={false} href={notesHref}>Ver todos <ArrowRight size={14} aria-hidden="true"/></Link></header>
+        {batchesUnavailable?<p className="field-hint">Não foi possível carregar os lotes agora.</p>:batches?.length?batches.map(batch=>{
+          const pending=batch.running;
+          const attention=batch.attention>0;
+          const authorized=batch.total>0&&batch.authorized===batch.total;
+          return <Link key={batch.id} className="overview-batch-row" prefetch={false} href={`/painel/notas/lotes/${batch.id}`}><span className="overview-batch-symbol"><FileSpreadsheet size={18} aria-hidden="true"/></span><span><strong title={batch.fileName??undefined}>{batch.origin==='standalone'?'Nota avulsa':batch.fileName??'Emissão em lote'}</strong><small>{batch.total} {batch.total===1?'nota':'notas'} · {new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'short',timeZone:'America/Sao_Paulo'}).format(new Date(batch.created_at))} · {batch.environment==='production'?'Produção':'Homologação'}</small><span className="small-status" data-tone={attention?'warning':pending?'info':authorized?'success':'neutral'}>{attention?'Precisa de atenção':pending?'Em andamento':authorized?'Autorizadas':'Finalizado'}</span></span><ArrowRight size={14} aria-hidden="true"/></Link>;
+        }):<p className="overview-batches-empty">Seus lotes aparecerão aqui depois da primeira preparação.</p>}
       </section>
     </div>
     <section className="overview-recent" aria-labelledby="overview-recent-title">
