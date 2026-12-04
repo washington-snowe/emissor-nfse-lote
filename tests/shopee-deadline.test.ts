@@ -14,15 +14,22 @@ test('the email window uses São Paulo time and does not repeat', () => {
   assert.match(shopeeDeadlineDraft().text, /Se você já enviou/);
 });
 
-test('the panel keeps the announced date visible for the cycle without claiming an extension', () => {
+test('the panel recurs on days one through three with the current month and year in São Paulo', () => {
   assert.equal(shopeeDeadlinePanelNotice(new Date('2026-12-01T02:59:59Z')), null);
-  assert.match(shopeeDeadlinePanelNotice(new Date('2026-12-04T02:59:59Z'))!.message, /prazo anunciado para este ciclo é 03\/12\/2026/);
-  const expired = shopeeDeadlinePanelNotice(new Date('2026-12-04T03:00:00Z'));
-  assert.equal(expired?.deadline, '2026-12-03');
-  assert.match(expired!.message, /encerrou em 03\/12\/2026/);
-  assert.match(expired!.message, /orientações atuais da Shopee/);
-  assert.ok(shopeeDeadlinePanelNotice(new Date('2027-01-01T02:59:59Z')));
-  assert.equal(shopeeDeadlinePanelNotice(new Date('2027-01-01T03:00:00Z')), null);
+  for (const [month, label] of [['2026-12', 'dezembro de 2026'], ['2027-01', 'janeiro de 2027'], ['2028-02', 'fevereiro de 2028']]) {
+    for (const day of ['01', '02', '03']) {
+      const reminder = shopeeDeadlinePanelNotice(new Date(`${month}-${day}T03:00:00Z`));
+      assert.equal(reminder?.deadline, `${month}-03`);
+      assert.ok(reminder?.title.includes(label));
+      assert.ok(reminder?.message.includes(`03/${month.slice(5)}/${month.slice(0, 4)}`));
+      assert.match(reminder!.message, /na sua fatura o prazo de envio/);
+    }
+    assert.ok(shopeeDeadlinePanelNotice(new Date(`${month}-04T02:59:59Z`)));
+    assert.equal(shopeeDeadlinePanelNotice(new Date(`${month}-04T03:00:00Z`)), null);
+    assert.equal(shopeeDeadlinePanelNotice(new Date(`${month}-28T12:00:00Z`)), null);
+  }
+  assert.equal(shopeeDeadlinePanelNotice(new Date('2027-01-01T02:59:59Z')), null);
+  assert.match(shopeeDeadlinePanelNotice(new Date('2027-01-01T03:00:00Z'))!.title, /janeiro de 2027/);
 });
 
 test('requires exact approval and a live cycle before touching the queue', async () => {

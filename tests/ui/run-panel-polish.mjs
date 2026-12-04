@@ -64,7 +64,7 @@ try {
   for(const width of [1440,820,390,320]){
     await page.emulateMedia({reducedMotion:"reduce"});await page.setViewportSize({width,height:1000});
     await page.goto(origin+'/?screen=overview&deadline=2026-12-03T12:00:00Z');await page.locator('.overview-dashboard').waitFor();await page.evaluate(()=>document.fonts.ready);
-    const deadline = page.getByRole('region',{name:'Comissão da Shopee: confira o prazo da sua nota'});
+    const deadline = page.getByRole('region',{name:'Comissão da Shopee: lembrete de dezembro de 2026'});
     assert.match(await deadline.innerText(),/03\/12\/2026/);
     assert.equal(await deadline.getByRole('link',{name:'Emitir nota avulsa'}).getAttribute('href'),'/painel/notas/nova?empresa=test-company');
     assert.match(await deadline.getByRole('link',{name:'Como enviar o PDF'}).getAttribute('href'),/^https:\/\/help\.shopee\.com\.br/);
@@ -106,10 +106,11 @@ try {
   }
   await page.goto(origin+'/?screen=overview&deadline=2026-12-04T03:00:00Z');
   await page.locator('.overview-dashboard').waitFor();
-  assert.match(await page.locator('.shopee-deadline-notice').innerText(), /encerrou em 03\/12\/2026/);
+  assert.equal(await page.locator('.shopee-deadline-notice').count(),0);
   await page.goto(origin+'/?screen=overview&deadline=2027-01-01T03:00:00Z');
   await page.locator('.overview-dashboard').waitFor();
-  assert.equal(await page.locator('.shopee-deadline-notice').count(),0);
+  assert.match(await page.locator('.shopee-deadline-notice').innerText(), /janeiro de 2027/);
+  assert.match(await page.locator('.shopee-deadline-notice').innerText(), /03\/01\/2027/);
   await page.addInitScript(()=>{if(location.search.includes('fastpoll')){const original=window.setTimeout.bind(window);window.setTimeout=((fn,ms,...args)=>original(fn,ms>=8000?20:ms,...args));Object.defineProperty(document,'visibilityState',{get:()=>window.auditHidden?'hidden':'visible'});}});
   await page.goto(origin+'/?screen=batch-summary&fastpoll');await page.waitForFunction(()=>window.workflowUiTest.refreshes>=10);
   await page.evaluate(()=>window.auditHidden=true);const refreshes=await page.evaluate(()=>window.workflowUiTest.refreshes);await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>window.workflowUiTest.refreshes),refreshes,'hidden tab makes no network refresh');

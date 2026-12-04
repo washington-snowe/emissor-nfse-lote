@@ -1,12 +1,16 @@
 # Aviso de prazo da comissão Shopee
 
-O painel Início mostra o aviso para contas com empresa cadastrada dentro da janela
-do ciclo em São Paulo. Publique somente depois de verificar o comunicado do ciclo. Nenhuma
-visita ao painel envia e-mail nem grava dados. Após o prazo anunciado, o aviso
-continua no Início até o fim do mês desse ciclo, informando que a data passou e
-orientando a conferir a fatura e as instruções atuais da Shopee. Não anuncia
-prorrogação nem repete a data no mês seguinte. A janela de e-mail continua
-encerrando no prazo original, independentemente da visibilidade no painel.
+O painel Início mostra um lembrete mensal para contas com empresa cadastrada,
+do dia1 ao dia3, inclusive, no horário de São Paulo. Título, mês, ano e data
+03/MM/AAAA são calculados automaticamente, inclusive na virada do ano. No dia4,
+o aviso sai e volta no dia1 do próximo mês. Essa regra substitui a exibição
+até o fim do ciclo anterior, por pedido do usuário.
+
+O dia3 é a referência do lembrete do RexNotas. O texto orienta conferir o prazo
+de envio na própria fatura, sem apresentar o comunicado de dezembro como prova
+de um prazo oficial recorrente. Nenhuma visita ao painel envia e-mail nem grava
+dados. A campanha de e-mail mantém sua configuração e autorização separadas,
+encerrando no prazo original, independentemente da recorrência do painel.
 O RexNotas não consulta se o afiliado enviou o PDF à Shopee.
 
 ## E-mail: prévia e disparo manual
@@ -37,6 +41,6 @@ O RexNotas não consulta se o afiliado enviou o PDF à Shopee.
    o código não recicla automaticamente as reservas. Não use clientes reais
    para validar a implementação.
 
-Para outro ciclo, atualize a configuração em `src/lib/shopee-deadline.ts` com
-datas e fonte verificadas e aprove o novo texto e público. O dia 3 não passa a
-ser regra mensal.
+Para outra campanha de e-mail, atualize a configuração em `src/lib/shopee-deadline.ts`
+com datas e fonte verificadas e aprove o novo texto e público. A recorrência
+mensal do painel não autoriza novos disparos.

@@ -1,4 +1,5 @@
 const saoPauloDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+const saoPauloMonth = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", month: "long", year: "numeric" });
 
 const notice = {
   startsOn: "2026-12-01",
@@ -15,14 +16,17 @@ export function shopeeDeadlineNotice(now = new Date()) {
   return date >= notice.startsOn && date <= notice.deadline ? notice : null;
 }
 
-// The panel remains useful after the announced date; the email window stays closed.
+// Monthly panel reminder only; the verified email campaign keeps its own dates.
 export function shopeeDeadlinePanelNotice(now = new Date()) {
-  const date = saoPauloDate.format(now);
-  if (date < notice.startsOn || date.slice(0, 7) !== notice.deadline.slice(0, 7)) return null;
-  if (date <= notice.deadline) return notice;
+  const [year, month, day] = saoPauloDate.format(now).split("-");
+  if (day > "03") return null;
+  const dateLabel = `03/${month}/${year}`;
   return {
-    ...notice,
-    message: `O prazo anunciado para este ciclo encerrou em ${notice.dateLabel}. Se você ainda não enviou a NFS-e da comissão paga pela própria Shopee, confira sua fatura e as orientações atuais da Shopee para o envio do PDF. Este aviso não se refere às notas de Comissão Extra dos vendedores. Se você já enviou o PDF, não precisa enviar de novo.`,
+    deadline: `${year}-${month}-03`,
+    dateLabel,
+    instructions: notice.instructions,
+    title: `Comissão da Shopee: lembrete de ${saoPauloMonth.format(now)}`,
+    message: `Confira até ${dateLabel} a NFS-e da comissão paga pela própria Shopee. Veja na sua fatura o prazo de envio e, em “Nota fiscal da comissão Shopee”, as orientações para anexar o PDF. Este lembrete não se refere às notas de Comissão Extra dos vendedores. Se você já enviou o PDF, não precisa enviar de novo.`,
   };
 }
 
