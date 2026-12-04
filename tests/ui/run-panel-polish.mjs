@@ -106,6 +106,9 @@ try {
   }
   await page.goto(origin+'/?screen=overview&deadline=2026-12-04T03:00:00Z');
   await page.locator('.overview-dashboard').waitFor();
+  assert.match(await page.locator('.shopee-deadline-notice').innerText(), /encerrou em 03\/12\/2026/);
+  await page.goto(origin+'/?screen=overview&deadline=2027-01-01T03:00:00Z');
+  await page.locator('.overview-dashboard').waitFor();
   assert.equal(await page.locator('.shopee-deadline-notice').count(),0);
   await page.addInitScript(()=>{if(location.search.includes('fastpoll')){const original=window.setTimeout.bind(window);window.setTimeout=((fn,ms,...args)=>original(fn,ms>=8000?20:ms,...args));Object.defineProperty(document,'visibilityState',{get:()=>window.auditHidden?'hidden':'visible'});}});
   await page.goto(origin+'/?screen=batch-summary&fastpoll');await page.waitForFunction(()=>window.workflowUiTest.refreshes>=10);

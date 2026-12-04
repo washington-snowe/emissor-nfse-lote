@@ -2,7 +2,11 @@
 
 O painel Início mostra o aviso para contas com empresa cadastrada dentro da janela
 do ciclo em São Paulo. Publique somente depois de verificar o comunicado do ciclo. Nenhuma
-visita ao painel envia e-mail nem grava dados. O aviso desaparece após o prazo.
+visita ao painel envia e-mail nem grava dados. Após o prazo anunciado, o aviso
+continua no Início até o fim do mês desse ciclo, informando que a data passou e
+orientando a conferir a fatura e as instruções atuais da Shopee. Não anuncia
+prorrogação nem repete a data no mês seguinte. A janela de e-mail continua
+encerrando no prazo original, independentemente da visibilidade no painel.
 O RexNotas não consulta se o afiliado enviou o PDF à Shopee.
 
 ## E-mail: prévia e disparo manual

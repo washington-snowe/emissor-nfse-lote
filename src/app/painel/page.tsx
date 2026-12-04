@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { getWorkspaceData } from "@/lib/workspace-data";
 import { WorkspaceShell } from "@/components/workspace";
 import { DashboardHome, DashboardOverview, ShopeeDeadlineBanner } from "@/components/dashboard-home";
-import { shopeeDeadlineNotice } from "@/lib/shopee-deadline";
+import { shopeeDeadlinePanelNotice } from "@/lib/shopee-deadline";
 import { workspaceDestination } from "@/lib/workspace-navigation";
 import { overviewMonth, overviewSampleSize, type OverviewNote } from "@/lib/dashboard-overview";
 
@@ -49,7 +49,7 @@ export default async function Dashboard({ searchParams }: {
   const { status, empresa } = await searchParams;
   const workspace = await getWorkspaceData(empresa);
   const { selected } = workspace;
-  const notice = selected ? shopeeDeadlineNotice() : null;
+  const notice = selected ? shopeeDeadlinePanelNotice() : null;
   const data = selected && loadOverview(workspace, selected.id);
   return <WorkspaceShell companyId={selected?.id}>
     <DashboardHome companyName={selected?.legal_name} hasCompany={Boolean(selected)}

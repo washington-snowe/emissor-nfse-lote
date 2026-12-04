@@ -15,6 +15,17 @@ export function shopeeDeadlineNotice(now = new Date()) {
   return date >= notice.startsOn && date <= notice.deadline ? notice : null;
 }
 
+// The panel remains useful after the announced date; the email window stays closed.
+export function shopeeDeadlinePanelNotice(now = new Date()) {
+  const date = saoPauloDate.format(now);
+  if (date < notice.startsOn || date.slice(0, 7) !== notice.deadline.slice(0, 7)) return null;
+  if (date <= notice.deadline) return notice;
+  return {
+    ...notice,
+    message: `O prazo anunciado para este ciclo encerrou em ${notice.dateLabel}. Se você ainda não enviou a NFS-e da comissão paga pela própria Shopee, confira sua fatura e as orientações atuais da Shopee para o envio do PDF. Este aviso não se refere às notas de Comissão Extra dos vendedores. Se você já enviou o PDF, não precisa enviar de novo.`,
+  };
+}
+
 export function shopeeDeadlineDraft() {
   return {
     subject: notice.title,

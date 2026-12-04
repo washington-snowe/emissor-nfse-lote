@@ -1,17 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { shopeeDeadlineNotice, shopeeDeadlineDraft } from '../src/lib/shopee-deadline.ts';
+import { shopeeDeadlineNotice, shopeeDeadlinePanelNotice, shopeeDeadlineDraft } from '../src/lib/shopee-deadline.ts';
 import { dispatchShopeeDeadline } from '../src/lib/email/shopee-deadline-dispatch.ts';
 
 const now = () => new Date('2026-12-03T12:00:00Z');
 
-test('the December exception uses São Paulo time and does not repeat', () => {
+test('the email window uses São Paulo time and does not repeat', () => {
   assert.equal(shopeeDeadlineNotice(new Date('2026-12-01T02:59:59Z')), null);
   assert.equal(shopeeDeadlineNotice(new Date('2026-12-01T03:00:00Z'))?.deadline, '2026-12-03');
   assert.ok(shopeeDeadlineNotice(new Date('2026-12-04T02:59:59Z')));
   assert.equal(shopeeDeadlineNotice(new Date('2026-12-04T03:00:00Z')), null);
   assert.equal(shopeeDeadlineNotice(new Date('2027-01-02T12:00:00Z')), null);
   assert.match(shopeeDeadlineDraft().text, /Se você já enviou/);
+});
+
+test('the panel keeps the announced date visible for the cycle without claiming an extension', () => {
+  assert.equal(shopeeDeadlinePanelNotice(new Date('2026-12-01T02:59:59Z')), null);
+  assert.match(shopeeDeadlinePanelNotice(new Date('2026-12-04T02:59:59Z'))!.message, /prazo anunciado para este ciclo é 03\/12\/2026/);
+  const expired = shopeeDeadlinePanelNotice(new Date('2026-12-04T03:00:00Z'));
+  assert.equal(expired?.deadline, '2026-12-03');
+  assert.match(expired!.message, /encerrou em 03\/12\/2026/);
+  assert.match(expired!.message, /orientações atuais da Shopee/);
+  assert.ok(shopeeDeadlinePanelNotice(new Date('2027-01-01T02:59:59Z')));
+  assert.equal(shopeeDeadlinePanelNotice(new Date('2027-01-01T03:00:00Z')), null);
 });
 
 test('requires exact approval and a live cycle before touching the queue', async () => {

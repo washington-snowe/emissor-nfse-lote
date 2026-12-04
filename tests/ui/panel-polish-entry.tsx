@@ -7,11 +7,11 @@ import {FiscalOperationList,type OperationDisplay} from '../../src/components/fi
 import {WorkspaceShell} from '../../src/components/workspace-shell';
 import {QuickReportReview} from '../../src/components/quick-report-review';
 import {partialUiData} from './quick-fixture';
-import {shopeeDeadlineNotice} from '../../src/lib/shopee-deadline';
+import {shopeeDeadlinePanelNotice} from '../../src/lib/shopee-deadline';
 import './workflow-actions';
 const query=new URLSearchParams(location.search);
 const screen=query.get('screen');
-const deadlineNotice=query.has('deadline')?shopeeDeadlineNotice(new Date(query.get('deadline')!)):null;
+const deadlineNotice=query.has('deadline')?shopeeDeadlinePanelNotice(new Date(query.get('deadline')!)):null;
 window.workflowUiTest={calls:0,companyId:'test-company',fileSize:0,passwordLength:0};
 const operations:OperationDisplay[]=['authorized','queued','uncertain','cancelled'].map((status,index)=>({id:'synthetic-'+index,batch_id:'synthetic-batch',status,reason:status==='uncertain'?'response_invalid':null,amount:'113.65',environment:'production',recipient:{legalName:['Loja Aurora','Studio Essencial','Casa Azul','Moda Horizonte'][index]},competence_date:'2026-11-30',transmit_count:['authorized','uncertain'].includes(status)?1:0,dps_id:null}));
 const sampleSummary={total:501,authorized:100,pending:400,attention:1,cancelled:0,emailRequested:true,emailAccepted:90,emailPending:10,emailAttention:0};
