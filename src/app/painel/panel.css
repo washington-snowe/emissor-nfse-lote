@@ -101,7 +101,7 @@
 .rex-workspace .save-notice { padding: 12px 14px; border-radius: 12px; line-height: 1.5; font-size: 13px; }
 .rex-workspace .save-notice[data-tone="success"] { border-color: #d8e9dd; color: var(--status-success-ink) !important; }
 .rex-workspace .save-notice[data-tone="warning"] { background: var(--status-warning-bg); border-color: #eddcc2; color: var(--status-warning-ink) !important; }
-.rex-workspace .shopee-deadline-notice { display: grid; gap: 6px; border: 1px solid #eddcc2; }
+.rex-workspace .shopee-deadline-notice { display: grid; gap: 6px; margin-bottom: var(--rex-content-gap); border: 1px solid #eddcc2; }
 .rex-workspace .shopee-deadline-notice h2 { margin: 0; font-size: 15px; }
 .rex-workspace .shopee-deadline-notice p { margin: 0; }
 .rex-workspace .shopee-deadline-notice > div { display: flex; flex-wrap: wrap; gap: 6px 16px; }

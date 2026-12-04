@@ -4,7 +4,7 @@
 
 A imagem enviada pelo usuário define a organização do painel. API não aparece no menu; endpoints internos de processamento e webhook continuam privados ou autenticados por assinatura.
 
-- Início: visão geral existente.
+- Início: visão geral existente. O aviso de prazo da Shopee mantém o espaçamento padrão do painel antes do resumo e do botão Histórico, inclusive em telas pequenas.
 - Notas: histórico e processamento da empresa selecionada.
 - Emitir: Notas em lote (CSV, revisão e fila existentes) e Nota avulsa Shopee.
 - Empresa: Cadastro, Serviço, Avançado e Certificado. Gerenciar empresas conserva o cadastro de vários CNPJs.
