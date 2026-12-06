@@ -27,7 +27,7 @@ export const seoGuides: SeoGuide[] = [
       { id: "passo-a-passo", title: "Como preparar o lote no RexNotas", paragraphs: [
         "O arquivo gera uma prévia para revisão. Importar ou atualizar essa prévia não equivale a emitir uma nota fiscal.",
       ], steps: [
-        "Crie sua conta, cadastre a empresa e conclua a configuração fiscal e do certificado A1.",
+        "Crie sua conta, ative uma assinatura para acessar o painel e cadastre a empresa. Depois, conclua a configuração fiscal e do certificado A1.",
         "Baixe o relatório mensal de comissões por vendedor na Central do Afiliado da Shopee.",
         "Importe o CSV e confira os valores, o tomador, a competência, o agrupamento e os e-mails de destino.",
         "Leia o resumo e confirme a emissão em produção somente depois de revisar os dados.",
@@ -103,6 +103,37 @@ export const seoGuides: SeoGuide[] = [
     sources: [
       { title: "Instituto Nacional de Tecnologia da Informação — ICP-Brasil", href: "https://www.gov.br/iti/pt-br/assuntos/icp-brasil" },
       { title: "Portal oficial da NFS-e", href: "https://www.gov.br/nfse/pt-br" },
+    ],
+  },
+  {
+    slug: "nota-fiscal-comissao-extra-shopee",
+    title: "Nota fiscal da comissão extra da Shopee: para quem emitir?",
+    description: "Afiliado PJ: saiba quando a nota fiscal vai para a Shopee ou para o vendedor, onde encontrar os valores e como ler a fatura consolidada.",
+    published: "2026-12-06",
+    sections: [
+      { id: "quem-recebe-a-nota", title: "Quando a nota vai para a Shopee e quando vai para o vendedor", paragraphs: [
+        "Se você é afiliado cadastrado como pessoa jurídica (PJ), separe as comissões pelo responsável pelo pagamento. Segundo a Central de Ajuda da Shopee, a comissão paga pela plataforma vai em uma nota para a própria Shopee. A comissão extra vai em nota para cada vendedor que pagou a sua parte.",
+        "Mesmo que a Shopee processe os pagamentos numa única fatura, isso não transforma a plataforma na destinatária de todas as notas. O total depositado, sozinho, não informa quanto documentar para cada tomador.",
+      ] },
+      { id: "exemplo-de-fatura", title: "Exemplo: três notas para uma fatura de R$ 695", paragraphs: [
+        "Imagine que a fatura informe R$ 520 de comissão da Shopee e R$ 175 de comissão extra, divididos entre dois vendedores. Considerando os valores consolidados do exemplo, a divisão fica assim:",
+      ], steps: [
+        "Shopee: nota de R$ 520 pela comissão paga pela plataforma.",
+        "Vendedor A: nota de R$ 100 pela comissão extra paga por ele.",
+        "Vendedor B: nota de R$ 75 pela comissão extra paga por ele.",
+      ] },
+      { id: "onde-encontrar-os-valores", title: "Onde encontrar os valores de cada vendedor", paragraphs: [
+        "Na Central do Afiliado, abra Relatório Mensal e use Exportar. Confira se a fatura e o relatório exportado se referem ao mesmo período e compare os valores, sem presumir que categorias diferentes devem ser somadas numa única nota.",
+        "A Shopee orienta usar o valor consolidado por vendedor no Relatório Mensal, não emitir por pedido. Se houver valores divergentes, identificação incompleta ou dúvida sobre a competência fiscal, confira os dados com sua contabilidade antes de confirmar a emissão.",
+      ] },
+      { id: "nota-e-pagamento", title: "Qual nota entra no processo de pagamento da Shopee?", paragraphs: [
+        "Segundo o FAQ da Shopee, a plataforma exige que a nota da comissão paga por ela seja enviada no prazo e aprovada para processar o pagamento do afiliado PJ. Confira o prazo na sua fatura e nas orientações atuais da Central de Ajuda.",
+        "A Shopee informa que a falta da nota destinada ao vendedor não bloqueia o pagamento processado pela plataforma. Isso não elimina a responsabilidade pelo cumprimento das obrigações fiscais referentes à comissão extra.",
+      ] },
+    ],
+    sources: [
+      { title: "Shopee: novo modelo fiscal da comissão extra", href: "https://help.shopee.com.br/portal/10/article/223923-Novo-Modelo-Fiscal-do-Programa-de-Comiss%C3%A3o-Extra" },
+      { title: "Shopee: perguntas frequentes sobre a comissão extra", href: "https://help.shopee.com.br/portal/10/article/224220-%5BFAQ%5D-Novo-Modelo-Fiscal-do-Programa-de-Comiss%C3%A3o-Extra" },
     ],
   },
 ];
