@@ -19,6 +19,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   const guide = seoGuides.find(item => item.slug === slug);
   if (!guide) notFound();
   const url = `${siteOrigin}/guias/${guide.slug}`;
+  const publicationDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(guide.published));
   const data = { "@context": "https://schema.org", "@graph": [
     { "@type": "Article", "@id": `${url}#article`, headline: guide.title, description: guide.description, mainEntityOfPage: url,
       image: [shareImage.url], datePublished: `${guide.published}T00:00:00-03:00`, dateModified: `${guide.published}T00:00:00-03:00`, inLanguage: "pt-BR",
@@ -33,7 +34,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   return <article>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(data) }} />
     <nav className="guide-breadcrumb" aria-label="Caminho de navegação"><Link href="/">Início</Link><span aria-hidden="true">/</span><Link href="/guias">Guias</Link></nav>
-    <header><h1>{guide.title}</h1><p>{guide.description}</p><p className="guide-byline">Por RexNotas · <time dateTime={guide.published}>28 de novembro de 2026</time></p></header>
+    <header><h1>{guide.title}</h1><p>{guide.description}</p><p className="guide-byline">Por RexNotas · <time dateTime={guide.published}>{publicationDate}</time></p></header>
     <nav className="guide-contents" aria-label="Neste guia"><h2>Neste guia</h2><ol>{guide.sections.map(section => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}</ol></nav>
     {guide.sections.map(section => <section id={section.id} key={section.id}><h2>{section.title}</h2>
       {section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}

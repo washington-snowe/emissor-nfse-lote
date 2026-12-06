@@ -37,10 +37,23 @@ test("JSON-LD cannot close its script element and guide paths remain unique", ()
   const serialized = jsonLd({ headline: "</script><script>alert(1)</script>" });
   assert.equal(serialized.includes("<"), false);
   assert.equal(JSON.parse(serialized).headline, "</script><script>alert(1)</script>");
-  assert.equal(new Set(seoGuides.map(guide => guide.slug)).size, 3);
+  assert.equal(new Set(seoGuides.map(guide => guide.slug)).size, seoGuides.length);
   for (const guide of seoGuides) {
     assert.match(guide.slug, /^[a-z0-9-]+$/);
     assert.equal(new Set(guide.sections.map(section => section.id)).size, guide.sections.length);
     assert.equal(guide.sources.every(source => new URL(source.href).protocol === "https:"), true);
   }
+});
+
+test("Shopee extra commission guide distinguishes platform and seller with official references", () => {
+  const guide = seoGuides.find(item => item.slug === "nota-fiscal-comissao-extra-shopee");
+  assert.ok(guide);
+  assert.match(guide.title, /comissão extra da Shopee/);
+  assert.deepEqual(guide.sections.find(section => section.id === "exemplo-de-fatura")?.steps, [
+    "Shopee: nota de R$ 520 pela comissão paga pela plataforma.",
+    "Vendedor A: nota de R$ 100 pela comissão extra paga por ele.",
+    "Vendedor B: nota de R$ 75 pela comissão extra paga por ele.",
+  ]);
+  assert.deepEqual(guide.sources.map(source => new URL(source.href).pathname.match(/\/article\/(\d+)/)?.[1]), ["223923", "224220"]);
+  assert.ok(guide.sources.every(source => new URL(source.href).host === "help.shopee.com.br"));
 });
