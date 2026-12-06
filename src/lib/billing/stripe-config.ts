@@ -1,8 +1,21 @@
 type Environment = Record<string, string | undefined>;
 
+function stripeCredentials(env: Environment) {
+  const liveKey = env.REX_LIVE_STRIPE_SECRET_KEY?.trim();
+  const liveWebhook = env.REX_LIVE_STRIPE_WEBHOOK_SECRET?.trim();
+  // Switch the pair together: never verify live events with the old test secret.
+  if (env.STRIPE_BILLING_MODE === "live" && (liveKey || liveWebhook)) {
+    return { key: liveKey, webhook: liveWebhook, managed: true };
+  }
+  return {
+    key: env.STRIPE_SECRET_KEY?.trim(),
+    webhook: env.STRIPE_WEBHOOK_SECRET?.trim(),
+    managed: false,
+  };
+}
+
 export function inspectStripeConfig(env: Environment) {
-  const key = env.STRIPE_SECRET_KEY?.trim();
-  const webhook = env.STRIPE_WEBHOOK_SECRET?.trim();
+  const { key, webhook } = stripeCredentials(env);
   const mode = /^(?:sk|rk)_(test|live)_[A-Za-z0-9]+$/.exec(key ?? "")?.[1];
   return {
     enabled: env.STRIPE_BILLING_ENABLED === "true",
@@ -14,10 +27,11 @@ export function inspectStripeConfig(env: Environment) {
 
 export function readStripeConfig(env: Environment) {
   const status = inspectStripeConfig(env);
-  if (!status.enabled || !status.modeMatches) return null;
+  const { key, webhook, managed } = stripeCredentials(env);
+  if (!key || !status.enabled || !status.modeMatches || (managed && !status.webhook)) return null;
   return {
-    key: env.STRIPE_SECRET_KEY!.trim(),
+    key,
     live: status.key === "live",
-    webhook: status.webhook ? env.STRIPE_WEBHOOK_SECRET!.trim() : null,
+    webhook: status.webhook ? webhook! : null,
   };
 }
