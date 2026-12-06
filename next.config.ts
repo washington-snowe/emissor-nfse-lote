@@ -39,6 +39,9 @@ export default function nextConfig(phase: string): NextConfig {
     // Vercel supplies this telemetry setting even with system exposure disabled.
     // Rex has no client telemetry integration, so exclude it before bundling.
     delete process.env.NEXT_PUBLIC_VERCEL_OBSERVABILITY_CLIENT_CONFIG;
+    // Checkout is hosted by Stripe, so the Marketplace-generated client key is unused.
+    // Remove it before bundling; the general public-variable guard still applies.
+    delete process.env.NEXT_PUBLIC_REX_LIVE_STRIPE_PUBLISHABLE_KEY;
     const publicVariables = Object.keys(process.env).filter(key => key.startsWith("NEXT_PUBLIC_"));
     if (publicVariables.length) {
       throw new Error("Configuração pública proibida neste projeto: " + publicVariables.sort().join(", "));
